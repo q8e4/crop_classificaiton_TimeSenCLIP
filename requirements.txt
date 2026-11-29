@@ -1,0 +1,21 @@
+# ── Core inference (this is all you need if you ship artifacts/text_classifiers.pt)
+torch>=2.2,<2.9
+numpy>=1.24,<3
+einops>=0.7
+h5py>=3.8
+pandas>=2.0
+scikit-learn>=1.3          # per-class precision/recall/F1 in the metrics report
+tqdm>=4.65
+
+# ── Only needed to BUILD text classifiers (scripts/build_text_classifier.py)
+#    Install with:  pip install -r requirements-clip.txt
+#    OpenAI CLIP is not on PyPI; the PyPI package named "clip" is unrelated.
+#
+#    torchvision>=0.17
+#    ftfy
+#    regex
+#    git+https://github.com/openai/CLIP.git
+
+# ── Only needed by examples/minimal_inference.py, which is a standalone
+#    copy-paste demo that downloads the checkpoint itself:
+#      pip install huggingface_hub

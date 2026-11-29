@@ -1,0 +1,692 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Akmola Crop Classification</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: instrument panel — metrics strip, view switcher over a canvas stage,
+   and a three-panel field inspector (median · chosen month · class mask).
+   Class colours are Okabe-Ito, which stay distinct under colour-vision
+   deficiency; the four crops never share a hue family. */
+:root {
+  --bg: #f7f5f1;
+  --panel: #fffefb;
+  --sunk: #efece5;
+  --ink: #1d1a16;
+  --ink-2: #514a41;
+  --ink-3: #8a8178;
+  --rule: #e2ddd4;
+  --rule-2: #cfc8bc;
+  --accent: #2f6f5e;
+  --wheat: #e69f00;
+  --flax: #0072b2;
+  --fallow: #cc79a7;
+  --barley: #009e73;
+  --wrong: #c0392b;
+  --font-ui: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-dis: "Space Grotesk", Inter, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141310; --panel: #1d1b17; --sunk: #100f0c;
+    --ink: #f2eee7; --ink-2: #bdb5a9; --ink-3: #847c71;
+    --rule: #2d2a24; --rule-2: #413c33; --accent: #6fcfb3;
+    --wheat: #f2ae2a; --flax: #4fa5dc; --fallow: #e296c0; --barley: #26c195;
+    --wrong: #e2685a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141310; --panel: #1d1b17; --sunk: #100f0c;
+  --ink: #f2eee7; --ink-2: #bdb5a9; --ink-3: #847c71;
+  --rule: #2d2a24; --rule-2: #413c33; --accent: #6fcfb3;
+  --wheat: #f2ae2a; --flax: #4fa5dc; --fallow: #e296c0; --barley: #26c195;
+  --wrong: #e2685a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 15px/1.55 var(--font-ui); -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1220px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1 { font: 700 clamp(26px, 4.4vw, 40px)/1.1 var(--font-dis); margin: 0;
+     letter-spacing: -0.02em; text-wrap: balance }
+.sub { color: var(--ink-2); max-width: 64ch; margin: 10px 0 0 }
+header { padding-block: clamp(26px, 5vw, 44px) 20px }
+.eyebrow { font: 600 11px/1 var(--font-ui); letter-spacing: 0.13em;
+           text-transform: uppercase; color: var(--accent); margin: 0 0 12px }
+
+.strip { display: grid; gap: 1px; background: var(--rule);
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  border: 1px solid var(--rule); border-radius: 10px; overflow: hidden;
+  margin-block: 22px }
+.cell { background: var(--panel); padding: 13px 15px; min-width: 0 }
+.cell dt { font: 600 10.5px/1.3 var(--font-ui); letter-spacing: 0.08em;
+           text-transform: uppercase; color: var(--ink-3); margin: 0 0 5px }
+.cell dd { margin: 0; font: 600 23px/1.1 var(--font-dis);
+           font-variant-numeric: tabular-nums }
+.cell dd small { font: 400 12px/1 var(--font-ui); color: var(--ink-3) }
+
+nav.tabs { display: flex; gap: 4px; flex-wrap: wrap }
+.tab { appearance: none; border: 1px solid var(--rule-2); background: transparent;
+  color: var(--ink-2); font: 500 13.5px/1 var(--font-ui); cursor: pointer;
+  padding: 9px 15px; border-radius: 7px }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--bg);
+                             border-color: var(--ink) }
+.tab:focus-visible, .ctl button:focus-visible, .chip:focus-visible,
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+.stage { background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 12px; margin-block: 14px; overflow: hidden }
+.stage-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+  justify-content: space-between; padding: 13px 16px;
+  border-bottom: 1px solid var(--rule) }
+.stage-title { font: 600 14px/1.3 var(--font-dis); margin: 0 }
+.hint { color: var(--ink-3); font-size: 12.5px; margin: 0 }
+.ctl { display: flex; gap: 4px; flex-wrap: wrap; align-items: center }
+.ctl button { appearance: none; border: 1px solid var(--rule-2);
+  background: transparent; color: var(--ink-2); font: 500 12px/1 var(--font-ui);
+  cursor: pointer; padding: 7px 11px; border-radius: 6px }
+.ctl button[aria-pressed="true"] { background: var(--accent);
+  border-color: var(--accent); color: var(--bg) }
+canvas { display: block; width: 100%; height: auto; max-width: 100% }
+
+/* month chips */
+.months { display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+  padding: 11px 16px; border-bottom: 1px solid var(--rule);
+  background: var(--sunk) }
+.months .lbl { font: 600 10.5px/1 var(--font-ui); letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--ink-3); margin-right: 4px }
+.chip { appearance: none; border: 1px solid var(--rule-2); background: var(--panel);
+  color: var(--ink-2); font: 500 11.5px/1 var(--font-ui); cursor: pointer;
+  padding: 6px 8px; border-radius: 5px; min-width: 34px }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg);
+  border-color: var(--ink) }
+.chip.snow { border-style: dashed; color: var(--ink-3) }
+.chip.wide { min-width: auto; padding: 6px 11px }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center;
+  padding: 12px 16px; border-top: 1px solid var(--rule);
+  font-size: 12.5px; color: var(--ink-2) }
+.legend.tight { border-top: 0; padding: 8px 0 0; gap: 5px 13px; font-size: 12px }
+.key { display: inline-flex; align-items: center; gap: 7px }
+.sw { width: 11px; height: 11px; border-radius: 2px; flex: none }
+.sw.ring { background: transparent; border: 2px solid var(--wrong);
+           border-radius: 50% }
+.count { color: var(--ink-3); font-variant-numeric: tabular-nums }
+
+.detail { display: grid; gap: 16px; grid-template-columns: 1fr; padding: 16px }
+@media (min-width: 1040px) { .detail.four { grid-template-columns: repeat(4, 1fr) } }
+@media (min-width: 620px) and (max-width: 1039px) { .detail.four { grid-template-columns: repeat(2, 1fr) } }
+.detail.two { grid-template-columns: 1fr }
+@media (min-width: 760px) { .detail.two { grid-template-columns: 1fr 1fr } }
+.pane { min-width: 0 }
+.pane h4 { font: 600 11px/1.4 var(--font-ui); letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--ink-3); margin: 0 0 8px }
+.pane h4 b { color: var(--ink); font-weight: 600 }
+
+.meta { display: grid; gap: 1px; background: var(--rule); border-radius: 8px;
+  overflow: hidden; border: 1px solid var(--rule) }
+.meta div { background: var(--panel); display: flex; justify-content: space-between;
+  gap: 12px; padding: 8px 12px; font-size: 13px }
+.meta dt { color: var(--ink-3) }
+.meta b { font: 600 13px/1.4 var(--font-ui); font-variant-numeric: tabular-nums }
+.bars { display: grid; gap: 7px }
+.bar { display: grid; grid-template-columns: 80px 1fr 48px; gap: 9px;
+  align-items: center; font-size: 12.5px }
+.bar .track { height: 10px; background: var(--rule); border-radius: 5px;
+  overflow: hidden }
+.bar .fill { height: 100%; border-radius: 5px }
+.bar .val { text-align: right; font-variant-numeric: tabular-nums;
+  color: var(--ink-2) }
+
+select { font: 400 13px/1 var(--font-ui); color: var(--ink);
+  background: var(--panel); border: 1px solid var(--rule-2); border-radius: 6px;
+  padding: 8px 10px; max-width: 100% }
+
+table { border-collapse: collapse; width: 100%; font-size: 13px }
+th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--rule) }
+th:first-child, td:first-child { text-align: left }
+thead th { font: 600 10.5px/1.3 var(--font-ui); letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--ink-3); white-space: nowrap }
+tbody td { font-variant-numeric: tabular-nums }
+.diag { font-weight: 600; color: var(--accent) }
+.zero { color: var(--ink-3) }
+.scroll { overflow-x: auto; padding: 4px 16px 16px }
+.two-up { display: grid; gap: 14px; grid-template-columns: 1fr }
+@media (min-width: 880px) { .two-up { grid-template-columns: 1fr 1fr } }
+
+.note { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px;
+  margin-block: 18px; color: var(--ink-2); font-size: 13.5px }
+.note b { color: var(--ink) }
+footer { border-top: 1px solid var(--rule); margin-top: 34px;
+  padding-block: 22px 40px; color: var(--ink-3); font-size: 12.5px }
+footer p { margin: 0 0 9px; max-width: 78ch }
+.loading { padding: 34px 16px; text-align: center; color: var(--ink-3);
+  font-size: 13.5px }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Sentinel-2 · Akmola, Kazakhstan · 2025</p>
+    <h1>Akmola Crop Classification</h1>
+    <p class="sub">Out-of-fold predictions for every surveyed field, from a frozen
+    TimeSenCLIP encoder and a 2,052-parameter linear head. Each field is
+    classified by a model that never saw it, nor any field within 2 km of it.</p>
+    <dl class="strip" id="strip"></dl>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button class="tab" role="tab" id="t-one" aria-selected="true" aria-controls="v-one">Inspect field</button>
+    <button class="tab" role="tab" id="t-grid" aria-selected="false" aria-controls="v-grid">All fields</button>
+    <button class="tab" role="tab" id="t-map" aria-selected="false" aria-controls="v-map">Map</button>
+  </nav>
+
+  <!-- ONE FIELD -->
+  <section class="stage" id="v-one" role="tabpanel" aria-labelledby="t-one">
+    <div class="stage-head">
+      <div>
+        <h3 class="stage-title">Field inspector</h3>
+        <p class="hint">500 sampled pixels, 30 m inside the boundary. Same stretch in every month, so the months compare.</p>
+      </div>
+      <div class="ctl"><select id="pick" aria-label="Choose a field"></select></div>
+    </div>
+    <div class="months" id="mon-one">
+      <span class="lbl">Middle panel</span>
+      <button class="chip wide" data-m="med" aria-pressed="false">Median May–Aug</button>
+      <button class="chip wide" data-m="rand" aria-pressed="false">Random</button>
+    </div>
+    <div class="detail four">
+      <div class="pane">
+        <h4>Median · <b>May–August</b></h4>
+        <canvas id="one-med" width="400" height="360"></canvas>
+      </div>
+      <div class="pane">
+        <h4 id="one-mon-h">Single month · <b>July</b></h4>
+        <canvas id="one-mon" width="400" height="360"></canvas>
+      </div>
+      <div class="pane">
+        <h4 id="one-truth-h">Surveyed class · <b>the target</b></h4>
+        <canvas id="one-truth" width="400" height="360"></canvas>
+        <div class="legend tight" id="one-truth-legend"></div>
+      </div>
+      <div class="pane">
+        <h4>Predicted class · <b>per pixel</b></h4>
+        <canvas id="one-cls" width="400" height="360"></canvas>
+        <div class="legend tight" id="one-legend"></div>
+      </div>
+    </div>
+    <div class="detail two" style="border-top:1px solid var(--rule)">
+      <div class="pane">
+        <h4>Field record</h4>
+        <dl class="meta" id="one-meta"></dl>
+      </div>
+      <div class="pane">
+        <h4>Mean probability over its pixels</h4>
+        <div class="bars" id="one-bars"></div>
+        <p class="hint" style="margin-top:10px">The field's class is the argmax of
+        this mean, not a majority vote over the pixels — which is why a class can
+        win on under half the pixels.</p>
+        <p class="hint" style="margin-top:8px">The two pixel counts on the left are
+        the model's own per-pixel answers, not labels. Every pixel carries the
+        <em>same</em> label, the field's surveyed crop, so there is nothing to
+        count there — that is the uniform mask. What varies is where the model
+        put each pixel.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- GRID -->
+  <section class="stage" id="v-grid" role="tabpanel" aria-labelledby="t-grid" hidden>
+    <div class="stage-head">
+      <div>
+        <h3 class="stage-title">Every field, every sampled pixel</h3>
+        <p class="hint" id="grid-hint">215 tiles · each scaled to its own field</p>
+      </div>
+      <div class="ctl" id="grid-ctl">
+        <button data-mode="rgb" aria-pressed="true">True colour</button>
+        <button data-mode="truth" aria-pressed="false">Surveyed mask</button>
+        <button data-mode="cls" aria-pressed="false">Predicted mask</button>
+        <button data-mode="errors" aria-pressed="false">Errors only</button>
+      </div>
+    </div>
+    <div class="months" id="mon-grid">
+      <span class="lbl">Month</span>
+      <button class="chip wide" data-m="med" aria-pressed="true">Median May–Aug</button>
+    </div>
+    <canvas id="grid" width="1180" height="400"></canvas>
+    <div class="legend" id="legend-grid"></div>
+  </section>
+
+  <!-- MAP -->
+  <section class="stage" id="v-map" role="tabpanel" aria-labelledby="t-map" hidden>
+    <div class="stage-head">
+      <div>
+        <h3 class="stage-title">Field polygons, true position</h3>
+        <p class="hint">Two clusters 61 km apart. Click any field to inspect it.</p>
+      </div>
+      <div class="ctl" id="map-ctl">
+        <button data-mode="pred" aria-pressed="true">Predicted</button>
+        <button data-mode="truth" aria-pressed="false">Surveyed</button>
+        <button data-mode="err" aria-pressed="false">Errors</button>
+      </div>
+    </div>
+    <canvas id="map" width="1180" height="780"></canvas>
+    <div class="legend" id="legend-map"></div>
+  </section>
+
+  <div class="note">
+    <b>There is no satellite image here.</b> The encoder reads one pixel at a
+    time, so Earth Engine only ever returned reflectance at sampled points.
+    Every dot is a real 10 m pixel at its real coordinates — a dense sample, not
+    a raster. <b>The surveyed mask is uniform by construction</b> — the survey
+    gives one label for the whole field, never per pixel. So it is the target
+    the averaged prediction is scored against, and the scatter in the predicted
+    mask is exactly what averaging 500 probability vectors removes. Fields are
+    drawn to their own scale, so a 1,122 ha field and a 20 ha field fill the
+    same tile. The dashed months clip to white because
+    they are snow: months 1–3 and 11–12 are 66–80 % saturated at the clamp, and
+    February's spread across all 107,500 pixels is 0.013 — a constant token.
+  </div>
+
+  <div class="two-up">
+    <section class="stage">
+      <div class="stage-head"><h3 class="stage-title">Confusion matrix</h3>
+        <p class="hint">Rows surveyed, columns predicted</p></div>
+      <div class="scroll"><table id="cm"></table></div>
+    </section>
+    <section class="stage">
+      <div class="stage-head"><h3 class="stage-title">Per class</h3>
+        <p class="hint">One fold partition, seed 0</p></div>
+      <div class="scroll"><table id="pc"></table></div>
+    </section>
+  </div>
+
+  <footer>
+    <p><b>Protocol.</b> Pixel-level training, field-level scoring. Fields are
+    grouped into 2 km single-linkage clusters and split with
+    StratifiedGroupKFold(5); predictions are pooled out-of-fold, so each field
+    is predicted exactly once by a model trained without it or its neighbours.
+    Evaluated instead with a plain pixel split, an MLP reaches a perfect 100.0
+    macro-F1 on this data — the grouping is what makes these numbers mean
+    anything.</p>
+    <p><b>What this view does not show.</b> Generalisation beyond this block.
+    The same models scored across the 61 km north–south gap drop to about 58
+    macro-F1, and barley recall there falls to 0 of 6. Barley has six fields in
+    total, so no per-class barley figure here is a result. One season, one
+    117 × 126 km block.</p>
+    <p>Fields without a survey label are drawn in outline on the map and marked
+    “no ground truth” in the inspector; they were never in training, and their
+    predictions come from a model fitted on all 198 labelled fields.</p>
+  </footer>
+</div>
+
+<script>
+const SUMMARY = {
+  "classes": ["wheat", "flax", "fallow land", "barley"],
+  "protocol": {
+    "head": "logreg_scaled", "seed": 0, "folds": 5, "grouping_km": 2.0,
+    "clusters": 67, "px_per_field": 500, "n_labelled": 198,
+    "n_total": 215, "n_pixels": 107500
+  },
+  "metrics": {
+    "field_macro_f1": 70.9, "field_accuracy": 89.9,
+    "pixel_macro_f1": 64.5, "baseline_macro_f1": 22.4,
+    "confusion": [[155, 1, 4, 1], [4, 13, 0, 0], [6, 0, 8, 0], [4, 0, 0, 2]],
+    "precision": [91.7, 92.9, 66.7, 66.7],
+    "recall": [96.3, 76.5, 57.1, 33.3],
+    "f1": [93.9, 83.9, 61.5, 44.4],
+    "support": [161, 17, 14, 6]
+  }
+};
+
+const CROP_VAR = ['--wheat', '--flax', '--fallow', '--barley'];
+const MON_NAME = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+                  'August', 'September', 'October', 'November', 'December'];
+const MON_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep',
+                  'Oct', 'Nov', 'Dec'];
+const SNOW = [0, 1, 2, 10, 11];
+
+let DATA = null, MON = null;
+let mapMode = 'pred', gridMode = 'rgb', sel = null;
+let oneMonth = 6, gridMonth = 'med';          // 'med' | 0..11
+
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const cropColor = i => (i == null ? css('--ink-3') : css(CROP_VAR[i] || '--ink-3'));
+const titled = s => s.charAt(0).toUpperCase() + s.slice(1);
+const el = id => document.getElementById(id);
+
+/* ---------- chrome from the inlined summary ---------- */
+function keyRow(withCounts) {
+  const m = SUMMARY.metrics;
+  return SUMMARY.classes.map((c, i) =>
+    `<span class="key"><span class="sw" style="background:${cropColor(i)}"></span>${titled(c)}${withCounts ? ` <span class="count">n=${m.support[i]}</span>` : ''}</span>`).join('');
+}
+function chrome() {
+  const m = SUMMARY.metrics, p = SUMMARY.protocol, C = SUMMARY.classes;
+  el('strip').innerHTML = [
+    ['Field macro-F1', m.field_macro_f1, 'of 100'],
+    ['Accuracy', m.field_accuracy + '%', ''],
+    ['Majority baseline', m.baseline_macro_f1, 'always wheat'],
+    ['Pixel macro-F1', m.pixel_macro_f1, 'before averaging'],
+    ['Fields scored', p.n_labelled, 'of ' + p.n_total + ' sampled'],
+    ['Pixels', (p.n_pixels / 1000).toFixed(1) + 'k', p.px_per_field + ' per field'],
+    ['Clusters', p.clusters, 'at 2 km'],
+  ].map(([k, v, s]) =>
+    `<div class="cell"><dt>${k}</dt><dd>${v}${s ? ` <small>${s}</small>` : ''}</dd></div>`).join('');
+
+  el('legend-map').innerHTML = keyRow(true) +
+    '<span class="key"><span class="sw ring"></span>Misclassified</span>' +
+    '<span class="key"><span class="sw" style="background:var(--ink-3)"></span>No survey label</span>';
+  el('legend-grid').innerHTML = keyRow(true) +
+    '<span class="key"><span class="sw ring"></span>Misclassified</span>';
+
+  const cm = m.confusion;
+  el('cm').innerHTML =
+    `<thead><tr><th>Surveyed</th>${C.map(c => `<th>${titled(c).split(' ')[0]}</th>`).join('')}<th>Recall</th></tr></thead><tbody>` +
+    cm.map((row, i) => `<tr><td><span class="sw" style="background:${cropColor(i)};display:inline-block;margin-right:7px"></span>${titled(C[i])}</td>${row.map((v, j) =>
+      `<td class="${i === j ? 'diag' : (v === 0 ? 'zero' : '')}">${v}</td>`).join('')}<td>${m.recall[i].toFixed(0)}%</td></tr>`).join('') + '</tbody>';
+  el('pc').innerHTML =
+    '<thead><tr><th>Class</th><th>n</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>' +
+    C.map((c, i) => `<tr><td><span class="sw" style="background:${cropColor(i)};display:inline-block;margin-right:7px"></span>${titled(c)}</td><td>${m.support[i]}</td><td>${m.precision[i].toFixed(1)}%</td><td>${m.recall[i].toFixed(1)}%</td><td>${m.f1[i].toFixed(1)}%</td></tr>`).join('') + '</tbody>';
+}
+
+/* ---------- month chips ---------- */
+function buildMonths(host, current, onPick, withMedian) {
+  const frag = [];
+  MON_ABBR.forEach((a, i) => frag.push(
+    `<button class="chip${SNOW.includes(i) ? ' snow' : ''}" data-m="${i}" aria-pressed="${current === i}" title="${MON_NAME[i]}${SNOW.includes(i) ? ' — snow-saturated' : ''}">${a}</button>`));
+  const med = host.querySelector('[data-m="med"]');
+  const rnd = host.querySelector('[data-m="rand"]');
+  (rnd || med).insertAdjacentHTML('afterend', frag.join(''));
+  if (med) med.setAttribute('aria-pressed', String(current === 'med'));
+  host.addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    let v = b.dataset.m;
+    if (v === 'rand') v = Math.floor(Math.random() * 12);
+    else if (v !== 'med') v = +v;
+    host.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed',
+      String(c.dataset.m === 'med' ? v === 'med' : +c.dataset.m === v)));
+    onPick(v);
+  });
+}
+
+/* ---------- canvas helpers ---------- */
+function fit(cv) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = cv.clientWidth || cv.width;
+  const h = Math.round(w * (cv.height / cv.width));
+  cv.style.height = h + 'px';
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { c, w, h };
+}
+/* colour of pixel i of field f, for 'med' | month index | 'cls' */
+function pxColor(f, i, mode) {
+  if (mode === 'truth') return f.truth == null ? css('--rule-2') : cropColor(f.truth);
+  if (mode === 'cls') return cropColor(f.px.c[i]);
+  if (mode === 'med' || MON === null)
+    return `rgb(${f.px.r[i]},${f.px.g[i]},${f.px.b[i]})`;
+  const o = (f.mo + mode * f.n + i) * 3;
+  return `rgb(${MON[o]},${MON[o + 1]},${MON[o + 2]})`;
+}
+function bounds(f) {
+  const px = f.px, N = px.dx.length;
+  let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
+  for (let i = 0; i < N; i++) {
+    if (px.dx[i] < ax) ax = px.dx[i]; if (px.dx[i] > bx) bx = px.dx[i];
+    if (px.dy[i] < ay) ay = px.dy[i]; if (px.dy[i] > by) by = px.dy[i];
+  }
+  return { ax, bx, ay, by, N };
+}
+
+function cloud(cv, f, mode) {
+  const { c, w, h } = fit(cv);
+  c.fillStyle = css('--sunk'); c.fillRect(0, 0, w, h);
+  let { ax, bx, ay, by, N } = bounds(f);
+  if (f.ring) for (const p of f.ring) {
+    if (p[0] < ax) ax = p[0]; if (p[0] > bx) bx = p[0];
+    if (p[1] < ay) ay = p[1]; if (p[1] > by) by = p[1];
+  }
+  const pad = 15;
+  const s = Math.min((w - 2 * pad) / Math.max(bx - ax, 1),
+                     (h - 2 * pad) / Math.max(by - ay, 1));
+  const cx = w / 2 - ((ax + bx) / 2) * s, cy = h / 2 + ((ay + by) / 2) * s;
+  if (f.ring && f.ring.length > 2) {
+    c.beginPath();
+    f.ring.forEach((p, i) => {
+      const X = cx + p[0] * s, Y = cy - p[1] * s; i ? c.lineTo(X, Y) : c.moveTo(X, Y);
+    });
+    c.closePath(); c.lineWidth = 1; c.strokeStyle = css('--rule-2'); c.stroke();
+  }
+  const dot = Math.max(2.4, Math.min(8, s * 9));
+  for (let i = 0; i < N; i++) {
+    c.fillStyle = pxColor(f, i, mode);
+    c.fillRect(cx + f.px.dx[i] * s - dot / 2, cy - f.px.dy[i] * s - dot / 2, dot, dot);
+  }
+  c.fillStyle = css('--ink-3'); c.font = '500 11px Inter, sans-serif';
+  c.fillText(`${Math.round(Math.max(bx - ax, by - ay))} m across`, pad, h - 7);
+}
+
+function tiles(list, cv, mode) {
+  const { c, w } = fit(cv);
+  const COL = Math.max(6, Math.min(16, Math.floor(w / 74)));
+  const cell = w / COL, inner = cell - 8;
+  const h = Math.ceil(list.length / COL) * cell + 6;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.style.height = h + 'px'; cv.height = Math.round(h * dpr);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, w, h);
+  cv.__hit = [];
+  list.forEach((f, n) => {
+    const gx = (n % COL) * cell + 4, gy = Math.floor(n / COL) * cell + 4;
+    const { ax, bx, ay, by, N } = bounds(f);
+    const sp = Math.max(bx - ax, by - ay, 1), s = inner / sp;
+    const cx = gx + inner / 2 - ((ax + bx) / 2) * s;
+    const cy = gy + inner / 2 + ((ay + by) / 2) * s;
+    const err = f.truth != null && f.truth !== f.pred;
+    c.fillStyle = css('--sunk'); c.fillRect(gx, gy, inner, inner);
+    const dot = Math.max(1.3, inner / 32);
+    for (let i = 0; i < N; i++) {
+      c.fillStyle = pxColor(f, i, mode);
+      c.fillRect(cx + f.px.dx[i] * s - dot / 2, cy - f.px.dy[i] * s - dot / 2, dot, dot);
+    }
+    c.lineWidth = err ? 1.9 : 0.6;
+    c.strokeStyle = err ? css('--wrong') : css('--rule');
+    c.strokeRect(gx - 0.5, gy - 0.5, inner + 1, inner + 1);
+    cv.__hit.push({ id: f.id, x: gx, y: gy, s: inner });
+  });
+}
+
+function drawMap() {
+  if (!DATA) return;
+  const cv = el('map'); const { c, w, h } = fit(cv);
+  c.clearRect(0, 0, w, h);
+  const F = DATA.fields;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const f of F) {
+    x0 = Math.min(x0, f.lon); x1 = Math.max(x1, f.lon);
+    y0 = Math.min(y0, f.lat); y1 = Math.max(y1, f.lat);
+  }
+  const pad = 30, k = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (y1 - y0));
+  const ox = pad + ((w - 2 * pad) - k * (x1 - x0)) / 2;
+  const oy = pad + ((h - 2 * pad) - k * (y1 - y0)) / 2;
+  const mlat = 111320, mlon = 111320 * Math.cos(y0 * Math.PI / 180);
+  cv.__hit = [];
+  for (const f of F) {
+    const cx = ox + (f.lon - x0) * k, cy = oy + (y1 - f.lat) * k;
+    const err = f.truth != null && f.truth !== f.pred;
+    let fill;
+    if (f.truth == null) fill = 'transparent';
+    else if (mapMode === 'err') fill = err ? css('--wrong') : css('--rule-2');
+    else fill = cropColor(mapMode === 'truth' ? f.truth : f.pred);
+    c.beginPath();
+    if (f.ring && f.ring.length > 2) {
+      f.ring.forEach((p, i) => {
+        const X = cx + (p[0] / mlon) * k, Y = cy - (p[1] / mlat) * k;
+        i ? c.lineTo(X, Y) : c.moveTo(X, Y);
+      });
+      c.closePath();
+    } else c.arc(cx, cy, 3, 0, 6.2832);
+    c.fillStyle = fill; if (fill !== 'transparent') c.fill();
+    c.lineWidth = sel === f.id ? 2.4 : (err && mapMode !== 'err' ? 1.8 : 0.7);
+    c.strokeStyle = sel === f.id ? css('--ink')
+      : (f.truth == null ? css('--ink-3')
+        : (err && mapMode !== 'err' ? css('--wrong') : css('--rule-2')));
+    c.stroke();
+    cv.__hit.push({ id: f.id, x: cx, y: cy });
+  }
+  c.fillStyle = css('--ink-3'); c.font = '500 11px Inter, sans-serif';
+  c.fillText('north cluster · 124 fields', ox, oy - 10);
+  c.fillText('south cluster · 74 fields', ox, oy + (y1 - y0) * k + 18);
+}
+
+function drawGrid() {
+  if (!DATA) return;
+  const list = gridMode === 'errors'
+    ? DATA.fields.filter(f => f.truth != null && f.truth !== f.pred)
+    : DATA.fields;
+  const mode = gridMode === 'rgb' ? gridMonth
+    : (gridMode === 'errors' ? 'cls' : gridMode);
+  tiles(list, el('grid'), mode);
+  const errs = DATA.fields.filter(f => f.truth != null && f.truth !== f.pred).length;
+  const what = mode === 'cls' ? 'predicted mask'
+    : mode === 'truth' ? 'surveyed mask — uniform, one label per field'
+    : (gridMonth === 'med' ? 'median May–August' : MON_NAME[gridMonth]);
+  el('grid-hint').textContent =
+    `${list.length} tiles · ${what} · ${errs} of ${SUMMARY.protocol.n_labelled} surveyed fields misclassified · each tile scaled to its own field`;
+  const off = gridMode !== 'rgb';
+  el('mon-grid').style.opacity = off ? 0.45 : 1;
+  el('mon-grid').querySelectorAll('.chip').forEach(c => c.disabled = off);
+}
+
+function drawOne() {
+  if (!DATA) return;
+  const f = DATA.fields.find(x => x.id === sel) || DATA.fields[0];
+  sel = f.id;
+  el('pick').value = f.id;
+  cloud(el('one-med'), f, 'med');
+  cloud(el('one-mon'), f, oneMonth);
+  cloud(el('one-truth'), f, 'truth');
+  cloud(el('one-cls'), f, 'cls');
+  el('one-truth-h').innerHTML = f.truth == null
+    ? 'Surveyed class · <b>no ground truth</b>'
+    : `Surveyed class · <b>${titled(SUMMARY.classes[f.truth])}</b>`;
+  el('one-truth-legend').innerHTML = f.truth == null
+    ? '<span class="key"><span class="sw" style="background:var(--rule-2)"></span>Never surveyed <span class="count">no target</span></span>'
+    : `<span class="key"><span class="sw" style="background:${cropColor(f.truth)}"></span>${titled(SUMMARY.classes[f.truth])} <span class="count">label of all ${f.px.c.length} px</span></span>`;
+  el('one-mon-h').innerHTML = oneMonth === 'med'
+    ? 'Second view · <b>Median May–August</b>'
+    : `Single month · <b>${MON_NAME[oneMonth]}</b>${SNOW.includes(oneMonth) ? ' <span style="color:var(--ink-3);font-weight:400">— snow</span>' : ''}`;
+
+  const C = SUMMARY.classes;
+  const votes = new Array(C.length).fill(0);
+  f.px.c.forEach(v => votes[v]++);
+  el('one-legend').innerHTML =
+    '<span style="width:100%;color:var(--ink-3)">pixels the model assigned to each class</span>' +
+    C.map((c, i) =>
+      `<span class="key"><span class="sw" style="background:${cropColor(i)}"></span>${titled(c)} <span class="count">${votes[i]}</span></span>`).join('');
+
+  const err = f.truth != null && f.truth !== f.pred;
+  el('one-meta').innerHTML = [
+    ['Field', f.id],
+    ['Area', f.area.toLocaleString() + ' ha'],
+    ['Surveyed crop', f.truth == null
+      ? '<span style="color:var(--ink-3)">no ground truth</span>'
+      : `<span class="sw" style="background:${cropColor(f.truth)};display:inline-block;margin-right:6px"></span>${titled(C[f.truth])}`],
+    ['Predicted', `<span class="sw" style="background:${cropColor(f.pred)};display:inline-block;margin-right:6px"></span>${titled(C[f.pred])}`],
+    ['Verdict', f.truth == null ? '—'
+      : (err ? '<span style="color:var(--wrong)">wrong</span>' : 'correct')],
+    ['Pixels the model put in its answer',
+      `${votes[f.pred]} of ${f.px.c.length}`],
+    ['Pixels the model put in the true class', f.truth == null ? '—'
+      : `${votes[f.truth]} of ${f.px.c.length}`],
+    ['2 km cluster', f.cluster == null ? '—' : '#' + f.cluster],
+    ['Held out in fold', f.fold == null ? 'never in training' : f.fold],
+  ].map(([k, v]) => `<div><dt>${k}</dt><b>${v}</b></div>`).join('');
+  el('one-bars').innerHTML = C.map((c, i) =>
+    `<div class="bar"><span>${titled(c)}</span><span class="track"><span class="fill" style="width:${(f.prob[i] * 100).toFixed(1)}%;background:${cropColor(i)}"></span></span><span class="val">${(f.prob[i] * 100).toFixed(1)}%</span></div>`).join('');
+}
+
+/* ---------- interaction ---------- */
+function redraw() {
+  if (!el('v-map').hidden) drawMap();
+  if (!el('v-grid').hidden) drawGrid();
+  if (!el('v-one').hidden) drawOne();
+}
+function show(which) {
+  for (const [t, v] of [['t-map', 'v-map'], ['t-grid', 'v-grid'], ['t-one', 'v-one']]) {
+    const on = v === which;
+    el(t).setAttribute('aria-selected', String(on));
+    el(v).hidden = !on;
+  }
+  redraw();
+}
+document.querySelectorAll('nav.tabs .tab').forEach(b =>
+  b.addEventListener('click', () => show(b.getAttribute('aria-controls'))));
+
+el('map-ctl').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  mapMode = b.dataset.mode;
+  [...e.currentTarget.children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  drawMap();
+});
+el('grid-ctl').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  gridMode = b.dataset.mode;
+  [...e.currentTarget.children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  drawGrid();
+});
+buildMonths(el('mon-one'), oneMonth, v => { oneMonth = v; drawOne(); }, true);
+buildMonths(el('mon-grid'), gridMonth, v => { gridMonth = v; drawGrid(); }, true);
+
+function pickFrom(cv, ev, square) {
+  const r = cv.getBoundingClientRect();
+  const x = ev.clientX - r.left, y = ev.clientY - r.top;
+  let best = null, bd = Infinity;
+  for (const hit of (cv.__hit || [])) {
+    const d = square
+      ? ((x >= hit.x && x <= hit.x + hit.s && y >= hit.y && y <= hit.y + hit.s) ? 0 : Infinity)
+      : (x - hit.x) ** 2 + (y - hit.y) ** 2;
+    if (d < bd) { bd = d; best = hit.id; }
+  }
+  if (best && (square ? bd === 0 : bd < 900)) { sel = best; show('v-one'); }
+}
+el('map').addEventListener('click', e => pickFrom(e.currentTarget, e, false));
+el('grid').addEventListener('click', e => pickFrom(e.currentTarget, e, true));
+el('pick').addEventListener('change', e => { sel = e.target.value; drawOne(); });
+
+let rt;
+addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(redraw, 140); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+
+/* ---------- data ---------- */
+chrome();
+fetch('fields.json').then(r => r.json()).then(d => {
+  DATA = d;
+  const C = SUMMARY.classes;
+  el('pick').innerHTML = DATA.fields.map(f =>
+    `<option value="${f.id}">${f.id} — ${f.truth == null ? 'no label' : titled(C[f.truth])} → ${titled(C[f.pred])}${f.truth != null && f.truth !== f.pred ? '  (wrong)' : ''}</option>`).join('');
+  sel = DATA.fields.find(f => f.truth != null)?.id || DATA.fields[0].id;
+  drawOne();
+  return fetch('monthly.txt');
+}).then(r => r && r.text()).then(b64 => {
+  if (!b64) return;
+  const bin = atob(b64.trim());
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  MON = u;
+  redraw();
+}).catch(() => {
+  el('v-one').insertAdjacentHTML('beforeend',
+    '<p class="loading">Pixel data could not be loaded.</p>');
+});
+</script>
+
+</body></html>

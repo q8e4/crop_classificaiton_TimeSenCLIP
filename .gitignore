@@ -1,0 +1,55 @@
+# ─── Python ──────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# ─── Field data: NOT public ──────────────────────────────────────────────────
+# Real field boundaries and a real crop survey from working farms in Akmola.
+# Coordinates plus what was sown is commercially identifying, so none of it is
+# committed. Everything in the repository runs on your own data instead; see
+# data/README.md for the layout each script expects.
+data/*
+!data/README.md
+
+# The published paper (14 MB) and the original survey .docx.
+reference/*
+!reference/README.md
+
+# ─── Large derived and downloaded files, all regenerable ─────────────────────
+# TimeSenCLIP_1x1.ckpt, 32 MB — scripts/setup/download_weights.py
+checkpoints/*
+!checkpoints/README.md
+
+# CLIP text embeddings 1.9 MB, fitted probe 17 KB
+artifacts/*
+!artifacts/README.md
+
+# metrics, logs, predictions, embedding caches — 224 MB in this project
+outputs/*
+!outputs/README.md
+
+# CLIP ViT-B/32 backbone, 354 MB
+.clip_cache/
+
+# ─── Upstream clone ──────────────────────────────────────────────────────────
+# github.com/pallavijain-pj/TimeSenCLIP, vendored only so verify/ can diff
+# against it. Someone else's code and history — clone it yourself:
+#   git clone https://github.com/pallavijain-pj/TimeSenCLIP repo
+repo/
+
+# ─── Personal ────────────────────────────────────────────────────────────────
+my_notes.md
+.obsidian/
+
+# ─── OS and editors ──────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*~

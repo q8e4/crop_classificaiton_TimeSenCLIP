@@ -1,0 +1,7 @@
+# Extra dependencies for scripts/build_text_classifier.py only.
+# Run this once, then copy artifacts/text_classifiers.pt to your inference host.
+-r requirements.txt
+torchvision>=0.17
+ftfy>=6.1
+regex
+git+https://github.com/openai/CLIP.git
