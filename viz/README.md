@@ -1,50 +1,65 @@
 # viz/
 
-`akmola.html` is the source of the classification viewer: the out-of-fold
-prediction for every field, every sampled pixel in true colour by month, and
-the predicted class mask beside the surveyed one.
+`akmola.html` is the classification viewer: the out-of-fold prediction for every
+field, every sampled pixel in true colour by month, and the predicted class mask
+beside the surveyed one.
 
-It is a standalone page with no build step. It reads two files that
-`scripts/kazakhstan/export_viz.py` writes into `outputs/`:
+## Running it
 
-| the page fetches | produced as |
-|---|---|
-| `fields.json` | `outputs/viz_fields.json` — geometry, predictions, per-pixel class, median colour |
-| `monthly.txt` | `outputs/viz_monthly.bin`, base64-encoded — 12 months x 107,500 px x 3 bytes |
-
-## Regenerating
+**Do not open the file directly.** The page loads its data with `fetch()`, which
+browsers refuse over `file://`, so a double-click shows an empty page whatever
+data is present. One command does everything:
 
 ```bash
-# writes outputs/viz_data.json and outputs/viz_monthly.bin
+python viz/serve.py          # -> http://localhost:8000/akmola.html
+```
+
+That writes the two files the page wants next to it, then serves the folder:
+
+| the page fetches | built from |
+|---|---|
+| `fields.json` | `outputs/viz_data.json` — geometry, predictions, per-pixel class, median colour |
+| `monthly.txt` | `outputs/viz_monthly.bin`, base64 — 12 months × 107,500 px × 3 bytes |
+
+Both are gitignored: ~7.6 MB together, and derived from field data that is not
+published. `--port 8080` moves the port; `--no-serve` only writes the files.
+
+If `outputs/` is empty, produce the export first:
+
+```bash
 python scripts/kazakhstan/export_viz.py \
     --pixels data/prepared/kz2025_pixels500.h5 \
     --cache outputs/emb500.npy
-
-# split the summary out of the field array, and base64 the binary
-python - <<'PY'
-import base64, json
-d = json.load(open("outputs/viz_data.json"))
-fields = d.pop("fields")
-json.dump({"fields": fields}, open("outputs/viz_fields.json", "w"),
-          separators=(",", ":"))
-json.dump(d, open("outputs/viz_summary.json", "w"), indent=1)
-open("outputs/viz_monthly.b64.txt", "w").write(
-    base64.b64encode(open("outputs/viz_monthly.bin", "rb").read()).decode())
-PY
 ```
 
-The small summary block (classes, protocol, metrics) is inlined at the top of
-the page's `<script>` so the first frame is complete before the data arrives;
-`outputs/viz_summary.json` is what to paste there after a rerun.
+That runs the honest protocol once — 2 km grouped `StratifiedGroupKFold(5)`,
+pixel-trained, pooled out-of-fold — and prints the metrics it wrote. The page
+reads those numbers out of `fields.json`, so a rerun needs no hand-editing.
+
+Without `monthly.txt` the page still works: the median and both masks render,
+and only the month chips retire.
 
 ## Reading it honestly
 
-The surveyed mask is **uniform by construction** — the survey gives one label
-per field, never per pixel. So it is the target, and the scatter in the
-predicted mask is exactly what averaging 500 probability vectors removes.
+The surveyed mask is **uniform by construction** — the survey gives one label per
+field, never per pixel. So it is the target, and the scatter in the predicted
+mask is exactly what averaging 500 probability vectors removes.
 
-Everything on the page is within-block: each field predicted by a model that
-saw neither it nor any field within 2 km. Across the 61 km north-south gap the
-same models fall to about 58 macro-F1 and barley recall goes to 0 of 6. There is
-no raster anywhere — the encoder reads one pixel, so Earth Engine only ever
-returned values at sampled points.
+Everything shown is within-block: each field is predicted by a model that saw
+neither it nor any field within 2 km. Across the 61 km north–south gap the same
+models fall to about 58 macro-F1 and barley recall goes to 0 of 6
+(`docs/HONEST_ASSESSMENT.md` §4.2b).
+
+There is no raster anywhere. The encoder reads one pixel, so Earth Engine only
+ever returned reflectance at sampled points — every dot is a real 10 m pixel at
+its real coordinates, and each field is drawn to its own scale.
+
+The dashed month chips (Jan–Mar, Nov–Dec) clip to white because they are snow:
+66–80 % of values in those months sit at the clamp, and February's spread across
+all 107,500 pixels is 0.013, which is no per-field information at all.
+
+## Note on the file
+
+`akmola.html` is the page as published, so it carries the small HTML skeleton the
+artifact platform wraps around it. It is standalone otherwise: no build step, no
+dependencies, no external requests.

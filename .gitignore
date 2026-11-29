@@ -53,3 +53,7 @@ desktop.ini
 .vscode/
 *.swp
 *~
+
+# Written by viz/serve.py from outputs/ — derived from unpublished field data
+viz/fields.json
+viz/monthly.txt
