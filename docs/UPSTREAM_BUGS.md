@@ -1,9 +1,9 @@
 # Bugs in the published TimeSenCLIP repository
 
 **Nine defects (#1–#8 and #10), plus one reimplementation trap (#9).**
-`verify/upstream_bugs.py` reproduces #1–#7; #8 is shown by `scripts/zeroshot/sweep.py`
-`--normalize-logits`; the clamp (#6) by `verify/preprocessing_bit_exact.py`; and
-#10 — found 2026-11-04 — by `verify/pipeline_equivalence.py`.
+`experiments/verify/upstream_bugs.py` reproduces #1–#7; #8 is shown by `experiments/europe/sweep.py`
+`--normalize-logits`; the clamp (#6) by `experiments/verify/preprocessing_bit_exact.py`; and
+#10 — found 2026-11-04 — by `experiments/verify/pipeline_equivalence.py`.
 
 Every item was reproduced against commit-time `main` of
 <https://github.com/pallavijain-pj/TimeSenCLIP>.
@@ -14,7 +14,7 @@ modes silently score the wrong labels.
 Reproduce with:
 
 ```bash
-docker run --rm -v "$PWD:/work" -w /work timesenclip python verify/upstream_bugs.py
+docker run --rm -v "$PWD:/work" -w /work timesenclip python experiments/verify/upstream_bugs.py
 ```
 
 ---
@@ -174,7 +174,7 @@ Measured: using `np.median` moved normalised inputs by up to **0.55**. See
 
 ## 10. At `T = 1`, training and inference use different positional encodings
 
-Found 2026-11-04 by `verify/pipeline_equivalence.py`. In
+Found 2026-11-04 by `experiments/verify/pipeline_equivalence.py`. In
 `src/models/encoder.py`, the single-timestep case is handled **two different
 ways**:
 
@@ -223,7 +223,7 @@ indicative only.
 - `test_zeroshot` calls `ts_model(images)` (i.e. `forward`) rather than
   `inference`. With `dropout_type="None"` and `model.eval()` these are
   numerically identical at `T = 12` — verified by
-  `scripts/setup/smoke_test.py`. They diverge only for `--time_frames 1` or `4`,
+  `experiments/setup/smoke_test.py`. They diverge only for `--time_frames 1` or `4`,
   where `forward` asserts and `inference` handles the reshape.
 - The `+1` in `calculate_annual_composite` is deliberate, and
   `logits = cos / 2 + 1` is a monotone map that leaves the argmax unchanged.

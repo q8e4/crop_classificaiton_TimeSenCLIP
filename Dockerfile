@@ -3,7 +3,7 @@
 # GPU build (RTX 3090 / sm_86 and anything newer):
 #   docker build -t timesenclip .
 #   docker run --rm --gpus all -v "$PWD:/work" -w /work timesenclip \
-#       python scripts/zeroshot/infer.py --input data/prepared/test_1x1.h5 --taxonomy lc
+#       python experiments/europe/infer.py --input data/prepared/test_1x1.h5 --taxonomy lc
 #
 # CPU-only build (the model is 8M params -- this is genuinely fast enough):
 #   docker build -t timesenclip --build-arg BASE=python:3.11-slim \
@@ -50,4 +50,4 @@ COPY scripts/ ./scripts/
 
 ENV PYTHONPATH=/work
 
-CMD ["python", "scripts/setup/smoke_test.py"]
+CMD ["python", "experiments/setup/smoke_test.py"]

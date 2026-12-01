@@ -1,7 +1,7 @@
 """Label taxonomies for TimeSenCLIP zero-shot classification.
 
 Generated from upstream `src/Data/lucas_label_mapping.py` and
-`src/Data/lucas_class_mapping.py` by `scripts/_gen_taxonomy.py`.
+`src/Data/lucas_class_mapping.py` by `experiments/internal/_gen_taxonomy.py`.
 
 The class-name strings ARE the prompt text fed to the CLIP text encoder, so the
 exact wording and order matter: index i in a class list is the label id that the

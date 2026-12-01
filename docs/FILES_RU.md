@@ -12,7 +12,8 @@
 
 ```
 timesenclip/     пакет: модель + препроцессинг + zero-shot. ЯДРО, 1 417 строк
-scripts/         18 скриптов: подготовка данных, инференс, эксперименты
+inference/       путь Б: predict.py + prepare/ (получение пикселей)
+experiments/     всё остальное: верификация, zero-shot, эксперименты с головами
 verify/          3 скрипта-доказательства. Самодостаточны, ничему не верят на слово
 docs/            9 документов
 data/            входные данные (raw 1.5 ГБ — можно удалить, см. ниже)
@@ -65,7 +66,7 @@ examples/        один минимальный пример
 
 ---
 
-## `verify/` — доказательства (300 строк)
+## `experiments/verify/` — доказательства (300 строк)
 
 Три скрипта, которые ничего не берут на веру. Запускай их первыми: они
 самодоказательны, их вывод не зависит ни от одного моего документа.
@@ -80,7 +81,7 @@ examples/        один минимальный пример
 
 ---
 
-## `scripts/` — 18 скриптов
+## `inference/` и `experiments/`
 
 ### Группа A: установка и самопроверка
 
@@ -235,7 +236,7 @@ examples/        один минимальный пример
 
 | путь | что это |
 |---|---|
-| `repo/` | клон официального https://github.com/pallavijain-pj/TimeSenCLIP. Нужен для: (а) `verify/upstream_bugs.py` реально парсит `repo/zeroshot.py`, (б) `verify/preprocessing_bit_exact.py` сверяется с `repo/src/Data/lucas_sen_data.py`, (в) `_gen_taxonomy.py` генерирует из него списки классов. **Сам по себе не запускается** |
+| `repo/` | клон официального https://github.com/pallavijain-pj/TimeSenCLIP. Нужен для: (а) `experiments/verify/upstream_bugs.py` реально парсит `repo/zeroshot.py`, (б) `experiments/verify/preprocessing_bit_exact.py` сверяется с `repo/src/Data/lucas_sen_data.py`, (в) `_gen_taxonomy.py` генерирует из него списки классов. **Сам по себе не запускается** |
 | `examples/minimal_inference.py` | 5 КБ, минимальный пример инференса |
 
 ---
@@ -245,22 +246,22 @@ examples/        один минимальный пример
 ```powershell
 # проверить окружение
 docker ps
-docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -I -u scripts/setup/smoke_test.py
+docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -I -u experiments/setup/smoke_test.py
 
 # три доказательства (быстро, самодостаточно)
-docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -I -u verify/prompt_geometry.py
-docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -u verify/preprocessing_bit_exact.py
-docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -u verify/encoder_bit_exact.py
-docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -u verify/pipeline_equivalence.py
-docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -I -u verify/upstream_bugs.py
+docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -I -u experiments/verify/prompt_geometry.py
+docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -u experiments/verify/preprocessing_bit_exact.py
+docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -u experiments/verify/encoder_bit_exact.py
+docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -u experiments/verify/pipeline_equivalence.py
+docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -I -u experiments/verify/upstream_bugs.py
 
 # увидеть утечку своими глазами (1 сид, быстро)
 docker run --rm -e HEAD_JOBS=4 -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/kazakhstan/train_heads.py --seeds 1 --out outputs/check.json
+  python -I -u experiments/kazakhstan/train_heads.py --seeds 1 --out outputs/check.json
 
 # пересчитать финальные метрики (~15–20 мин)
 docker run --rm -e HEAD_JOBS=4 -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/kazakhstan/final_metrics.py
+  python -I -u experiments/kazakhstan/final_metrics.py
 ```
 
 **PowerShell, не Git Bash.** `HEAD_JOBS=4` — ограничение памяти, не ставь больше
@@ -274,5 +275,5 @@ docker run --rm -e HEAD_JOBS=4 -v "${PWD}:/work" -w /work tsclip-cpu `
 |---|---:|---|
 | `data/raw/*.h5` | **1.5 ГБ** | все европейские числа считаны из производного `mt_lu_1x1.h5` (365 КБ). Уже в `.gitignore`. Перекачиваемо |
 | `.clip_cache/` | ~354 МБ | нужен только для `build_text_classifier.py`. Готовый `artifacts/text_classifiers.pt` уже есть |
-| `repo/` | небольшой | **НЕ удаляй** — на него опираются два скрипта в `verify/` |
+| `repo/` | небольшой | **НЕ удаляй** — на него опираются два скрипта в `experiments/verify/` |
 | `outputs/check.json` | — | временный файл, если запускал пробный прогон |

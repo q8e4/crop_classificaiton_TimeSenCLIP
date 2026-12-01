@@ -43,8 +43,8 @@ core. Your 3090 is idle here — the only expensive part is preparing data.
 
 ```bash
 pip install -r requirements.txt
-python scripts/setup/download_weights.py          # 32 MB
-python scripts/setup/smoke_test.py                # verifies checkpoint + full path
+python inference/download_weights.py          # 32 MB
+python experiments/setup/smoke_test.py                # verifies checkpoint + full path
 ```
 
 Three lines of actual use:
@@ -67,7 +67,7 @@ git clone <this directory>  &&  cd TimeSenCLIP_inference
 python -m venv .venv && source .venv/bin/activate
 
 pip install -r requirements.txt             # torch, numpy, einops, h5py, pandas, sklearn
-python scripts/setup/download_weights.py
+python inference/download_weights.py
 ```
 
 That is enough to run inference **if you copy `artifacts/text_classifiers.pt`
@@ -80,9 +80,9 @@ CLIP, never downloads 354 MB, and works fully offline.
 
 ```bash
 pip install -r requirements-clip.txt        # adds torchvision, ftfy, regex, OpenAI CLIP
-python scripts/setup/download_weights.py --with-clip
+python inference/download_weights.py --with-clip
 export CLIP_CACHE=$PWD/.clip_cache
-python scripts/setup/build_text_classifier.py --out artifacts/text_classifiers.pt
+python experiments/setup/build_text_classifier.py --out artifacts/text_classifiers.pt
 ```
 
 `import clip` is **OpenAI CLIP from GitHub**, not the unrelated PyPI package
@@ -94,7 +94,7 @@ named `clip`. Installing the wrong one is the single most common setup failure.
 ```bash
 docker build -t timesenclip .                              # CUDA (3090 / sm_86)
 docker run --rm --gpus all -v "$PWD:/work" -w /work timesenclip \
-    python scripts/zeroshot/infer.py --input data/prepared/test_1x1.h5 --taxonomy lc
+    python experiments/europe/infer.py --input data/prepared/test_1x1.h5 --taxonomy lc
 ```
 
 CPU-only image (what all the numbers in `docs/RESULTS.md` were produced with):
@@ -119,7 +119,7 @@ docker build -t timesenclip-cpu \
 ## Getting the model
 
 ```bash
-python scripts/setup/download_weights.py
+python inference/download_weights.py
 # → checkpoints/TimeSenCLIP_1x1.ckpt   (32,708,583 bytes)
 ```
 
@@ -139,7 +139,7 @@ The 64×64 patch variant (`TimeSenCLIP-P64`) and the RGB variants in the paper a
 ## Making inferences
 
 ```bash
-python scripts/zeroshot/infer.py --input data/prepared/test_1x1.h5 --taxonomy lc
+python experiments/europe/infer.py --input data/prepared/test_1x1.h5 --taxonomy lc
 ```
 
 ```
@@ -193,7 +193,7 @@ C 29.33 > G 28.42, and land use G 60.67 > C 54.45. Sweep them yourself — it
 costs nothing, since embeddings are reused:
 
 ```bash
-python scripts/zeroshot/sweep.py --input data/prepared/test_1x1.h5 --taxonomy lu
+python experiments/europe/sweep.py --input data/prepared/test_1x1.h5 --taxonomy lu
 ```
 
 > **The paper's best column (D) is not reproducible from the public repo.** The
@@ -231,12 +231,12 @@ reads one pixel of 12 monthly composites, 480 bytes per point.
 # start small
 wget https://datapub.fz-juelich.de/sen4map/country-wise/Malta.h5 -P data/raw/
 
-python scripts/data/prepare_sen4map.py \
+python experiments/europe/prepare_sen4map.py \
     --input  data/raw/Malta.h5 \
     --output data/prepared/malta_1x1.h5 \
     --workers 8
 
-python scripts/zeroshot/infer.py --input data/prepared/malta_1x1.h5 --taxonomy lc
+python experiments/europe/infer.py --input data/prepared/malta_1x1.h5 --taxonomy lc
 ```
 
 Measured: **1,568 MB → 0.4 MB** for 419 points. The full 174 GB test split
@@ -269,7 +269,7 @@ compound dtype, not a group:
 To skip preparation entirely for a one-off run:
 
 ```bash
-python scripts/zeroshot/infer.py --input data/raw/Malta.h5 --raw --taxonomy lc
+python experiments/europe/infer.py --input data/raw/Malta.h5 --raw --taxonomy lc
 ```
 
 ### Option B — your own points
@@ -284,9 +284,9 @@ site_001,5.76,49.82,2,430,670,559,940,1901,2301,2455,2600,2010,1205
 ```
 
 ```bash
-python scripts/data/make_dataset_from_csv.py --input my_points.csv \
+python inference/prepare/make_dataset_from_csv.py --input my_points.csv \
                                         --output data/prepared/mine.h5
-python scripts/zeroshot/infer.py --input data/prepared/mine.h5 --taxonomy lc
+python experiments/europe/infer.py --input data/prepared/mine.h5 --taxonomy lc
 ```
 
 Missing months are filled with that point's median across observed months.
@@ -335,7 +335,7 @@ out-of-distribution.
 ### Option C — you already have arrays
 
 ```bash
-python scripts/zeroshot/infer.py --input mydata.npy --taxonomy lc   # (N, 12, 10) raw DN
+python experiments/europe/infer.py --input mydata.npy --taxonomy lc   # (N, 12, 10) raw DN
 ```
 
 or in Python, if you want to control normalisation yourself:
@@ -352,7 +352,7 @@ ds = ArrayDataset(arr, channels=BAND_NAMES, clamp=True)   # arr: (N, 12, 10)
 nuts_label, bioregion_class, eunis_class`.
 
 ```bash
-python scripts/zeroshot/infer.py --input data/prepared/test_1x1.h5 --taxonomy eunis \
+python experiments/europe/infer.py --input data/prepared/test_1x1.h5 --taxonomy eunis \
     --labels-csv repo/src/Data/labels_csv/Sen4Map_Test_all_labels.csv
 ```
 
@@ -419,7 +419,7 @@ Zero-shot does **not** transfer. As a frozen feature extractor it does, under a
 > the gap** — largely a property of the CV protocol. `C=10` looked best under CV
 > and is worst across the gap, so it is withdrawn. Barley recall across the gap:
 > 100 % for the deployed probe, **0 %** for both scaled ones. Measured
-> 2026-11-04, `scripts/kazakhstan/robustness.py`, log in `outputs/robustness.log`.
+> 2026-11-04, `experiments/kazakhstan/robustness.py`, log in `outputs/robustness.log`.
 >
 > ‡ this row is **unverified** — see below.
 
@@ -444,11 +444,11 @@ To actually reproduce the paper on your server:
 
 ```bash
 wget https://datapub.fz-juelich.de/sen4map/train_val_test/test.h5 -P data/raw/   # 174 GB
-python scripts/data/prepare_sen4map.py --input data/raw/test.h5 \
+python experiments/europe/prepare_sen4map.py --input data/raw/test.h5 \
     --output data/prepared/test_1x1.h5 --workers 16                              # → ~50 MB
 rm data/raw/test.h5
 for t in lc lu crop eunis bioregion; do
-  python scripts/zeroshot/sweep.py --input data/prepared/test_1x1.h5 --taxonomy $t \
+  python experiments/europe/sweep.py --input data/prepared/test_1x1.h5 --taxonomy $t \
       --labels-csv repo/src/Data/labels_csv/Sen4Map_Test_all_labels.csv \
       --out outputs/sweep_$t.json
 done
@@ -465,7 +465,8 @@ relative to themselves, but data paths are relative to the working directory.
 timesenclip/                 the package: encoder, preprocess, datasets,
                              zeroshot, taxonomy
 
-scripts/                     see scripts/README.md for the run order
+inference/                   path B: predict.py + prepare/; see inference/README.md
+experiments/                 everything else; see experiments/README.md
   setup/                     download_weights, smoke_test, build_text_classifier
   data/                      shapefiles -> GEE -> HDF5, plus qc_timeseries
   zeroshot/                  infer.py (main entry point), sweep.py
@@ -505,7 +506,7 @@ survey are real data from working farms, so `data/` and `reference/` are
 ignored outright; weights, CLIP caches, fitted models and all outputs are
 regenerable and ignored too. `.gitignore` says which command rebuilds each one.
 
-> **2026-11-04:** `scripts/kazakhstan/robustness.py` found that the headline gain is
+> **2026-11-04:** `experiments/kazakhstan/robustness.py` found that the headline gain is
 > **+4.4 pp across the 61 km gap, not +15.2 pp**, and withdrew `C=10`. See
 > `docs/HONEST_ASSESSMENT.md` — the amendment at the top.
 
@@ -515,7 +516,7 @@ are substantiated. Then `TECHNICAL_WRITEUP.md` for the whole project in one pass
 The two `KAZAKHSTAN_REPORT*` files are kept only as the record of what went
 wrong; every number in run 1 §5 is withdrawn.
 
-**Minimum to use the classifier:** `timesenclip/` + `scripts/kazakhstan/crop_predictor.py`
+**Minimum to use the classifier:** `timesenclip/` + `experiments/kazakhstan/crop_predictor.py`
 + `checkpoints/` + `artifacts/kz_probe.joblib` ≈ 32 MB.
 
 ---

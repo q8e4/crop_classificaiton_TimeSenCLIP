@@ -211,31 +211,31 @@ barley            0      0       0       4    4
 ```bash
 # 1. shapefiles -> WGS84
 docker run --rm -v "$PWD/..:/p" -w /p/TimeSenCLIP_inference geotool2 \
-  python scripts/data/shapefiles_to_points.py \
+  python inference/prepare/shapefiles_to_points.py \
     --input-dir /p/crop_classification/pole_Id_0_218 \
     --out data/kz_fields --expect-bbox 46 40 88 56
 
 # 2. labels
 docker run --rm -v "$PWD:/work" -w /work geotool2 \
-  python scripts/data/parse_field_labels.py --docx field_labels.docx \
+  python inference/prepare/parse_field_labels.py --docx field_labels.docx \
     --fields data/kz_fields.geojson --out data/kz_labels
 
-# 3. Earth Engine: run scripts/data/gee_export_timeseries.js  (per-pixel)
+# 3. Earth Engine: run inference/prepare/gee_export_timeseries.js  (per-pixel)
 #    -> data/timesenclip_kz_pixels_2025.csv
 
 # 4. QC
 docker run --rm -v "$PWD:/work" -w /work tsclip-cpu \
-  python scripts/data/qc_timeseries.py --input data/timesenclip_kz_pixels_2025.csv \
+  python inference/prepare/qc_timeseries.py --input data/timesenclip_kz_pixels_2025.csv \
     --labels data/kz_labels.csv
 
 # 5. build + evaluate
 docker run --rm -v "$PWD:/work" -w /work tsclip-cpu \
-  python scripts/data/make_pixel_dataset.py \
+  python inference/prepare/make_pixel_dataset.py \
     --input data/timesenclip_kz_pixels_2025.csv \
     --output data/prepared/kz2025_pixels.h5 --overwrite
 
 docker run --rm -v "$PWD:/work" -w /work -e CLIP_CACHE=/work/.clip_cache tsclip-cpu \
-  python scripts/kazakhstan/evaluate_kz_pixels.py --out outputs/kz_pixels_results.json
+  python experiments/kazakhstan/evaluate_kz_pixels.py --out outputs/kz_pixels_results.json
 ```
 
 Full per-config numbers: `outputs/kz_pixels_results.json`.

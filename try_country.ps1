@@ -51,7 +51,7 @@ if (Test-Path $raw) {
 
 # ── 2. prepare ───────────────────────────────────────────────────────────────
 Write-Host "`n[2/3] preparing (cloud mask -> monthly median -> centre pixel) ..." -ForegroundColor Green
-Invoke-Tsc python scripts/data/prepare_sen4map.py `
+Invoke-Tsc python experiments/europe/prepare_sen4map.py `
     --input "data/raw/$Country.h5" --output $prepared --workers $Workers --overwrite
 if ($LASTEXITCODE -ne 0) { throw "Preparation failed." }
 
@@ -65,10 +65,10 @@ if (-not $KeepRaw) {
 
 # ── 3. infer ─────────────────────────────────────────────────────────────────
 Write-Host "`n[3/3] zero-shot inference ..." -ForegroundColor Green
-Invoke-Tsc python scripts/zeroshot/infer.py `
+Invoke-Tsc python experiments/europe/infer.py `
     --input $prepared --taxonomy $Taxonomy --template $Template `
     --num-workers 0 --tag "${Country}_${Taxonomy}"
 
 Write-Host "`nDone. See outputs\predictions_${Country}_${Taxonomy}.csv" -ForegroundColor Green
 Write-Host "Try a prompt sweep:  docker run --rm -v `"`${PWD}:/work`" -w /work tsclip-cpu ``"
-Write-Host "    python scripts/zeroshot/sweep.py --input $prepared --taxonomy $Taxonomy"
+Write-Host "    python experiments/europe/sweep.py --input $prepared --taxonomy $Taxonomy"

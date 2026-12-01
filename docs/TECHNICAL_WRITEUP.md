@@ -97,7 +97,7 @@ Two consequences follow from the architecture and drive several later decisions:
 
 Upstream's evaluation entry point does not run. `UPSTREAM_BUGS.md` documents
 nine defects (one of them, #10, found only on 2026-11-04 by
-`verify/pipeline_equivalence.py`); the ones that forced a reimplementation:
+`experiments/verify/pipeline_equivalence.py`); the ones that forced a reimplementation:
 
 1. `zeroshot.py` is **not valid Python** — it fails at parse time, so nothing
    downstream can be reproduced as published.
@@ -123,7 +123,7 @@ by inspection. That proof is §3.1.
 
 ### 3.1 Preprocessing is bit-exact against upstream
 
-`verify/preprocessing_bit_exact.py` runs upstream's own
+`experiments/verify/preprocessing_bit_exact.py` runs upstream's own
 `BaseSen4MapDataset.get_data` (transcribed verbatim from
 `src/Data/lucas_sen_data.py`) next to this package's path, over all 79 Malta
 points:
@@ -735,7 +735,7 @@ Ordered by how much it would change the conclusions.
 8. **The pixel count was never tuned.** 25 was chosen; only 1 vs 25 has been
    compared (+18.2 pp). 5/10/15/25 is pure re-averaging of embeddings that
    already exist — minutes of compute, no new export.
-9. **`scripts/kazakhstan/crop_predictor.py` still deploys the old field-mean
+9. **`experiments/kazakhstan/crop_predictor.py` still deploys the old field-mean
    configuration.** Deliberately: it will not change until item 1 confirms the
    gain (§10, last rows).
 
@@ -837,30 +837,30 @@ classifier: ~32 MB.
 
 ```bash
 # --- the tool, on European data -------------------------------------------
-python scripts/data/prepare_sen4map.py --input data/raw/Malta.h5 data/raw/Luxembourg.h5 \
+python experiments/europe/prepare_sen4map.py --input data/raw/Malta.h5 data/raw/Luxembourg.h5 \
                                   --output data/prepared/mt_lu_1x1.h5
-python scripts/zeroshot/sweep.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lc
-python verify/preprocessing_bit_exact.py          # input bit-exactness vs upstream
-python verify/encoder_bit_exact.py                # encoder bit-exactness vs upstream
-python verify/pipeline_equivalence.py             # 37-check audit of everything else
-python verify/upstream_bugs.py                    # defects 1-7, demonstrated
-python verify/prompt_geometry.py                  # the CLIP text cosines of §6.2
+python experiments/europe/sweep.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lc
+python experiments/verify/preprocessing_bit_exact.py          # input bit-exactness vs upstream
+python experiments/verify/encoder_bit_exact.py                # encoder bit-exactness vs upstream
+python experiments/verify/pipeline_equivalence.py             # 37-check audit of everything else
+python experiments/verify/upstream_bugs.py                    # defects 1-7, demonstrated
+python experiments/verify/prompt_geometry.py                  # the CLIP text cosines of §6.2
 
 # --- Kazakhstan, end to end -----------------------------------------------
-python scripts/data/shapefiles_to_points.py --input-dir <shapefiles> --out data/kz_fields
-python scripts/data/parse_field_labels.py --docx reference/field_labels.docx \
+python inference/prepare/shapefiles_to_points.py --input-dir <shapefiles> --out data/kz_fields
+python inference/prepare/parse_field_labels.py --docx reference/field_labels.docx \
     --fields data/kz_fields.geojson --out data/kz_labels
-# Earth Engine: run scripts/data/gee_export_timeseries.js   (per-pixel, 25/field)
-python scripts/data/make_pixel_dataset.py --input <gee.csv> \
+# Earth Engine: run inference/prepare/gee_export_timeseries.js   (per-pixel, 25/field)
+python inference/prepare/make_pixel_dataset.py --input <gee.csv> \
     --output data/prepared/kz2025_pixels.h5
-python scripts/kazakhstan/zeroshot_kz.py                     # §6
-python scripts/kazakhstan/evaluate_kz_pixels.py              # §5.2
+python experiments/kazakhstan/zeroshot_kz.py                     # §6
+python experiments/kazakhstan/evaluate_kz_pixels.py              # §5.2
 
 # --- run 3: trainable heads ----------------------------------------------
 docker run --rm -e HEAD_JOBS=4 -v "$PWD:/work" -w /work tsclip-cpu \
-  python -I -u scripts/kazakhstan/train_heads.py --seeds 10 --out outputs/heads_results.json
+  python -I -u experiments/kazakhstan/train_heads.py --seeds 10 --out outputs/heads_results.json
 docker run --rm -e HEAD_JOBS=4 -v "$PWD:/work" -w /work tsclip-cpu \
-  python -I -u scripts/kazakhstan/final_metrics.py
+  python -I -u experiments/kazakhstan/final_metrics.py
 ```
 
 `train_heads.py` has seven sections, run in order: (1) leakage ablation,
@@ -887,7 +887,7 @@ Raw numbers behind this document: `outputs/final_metrics.json`,
    growing-season subset holds up, five of the twelve input months are dead
    weight and the export gets cheaper.
 5. **Sweep the pixel count** (5/10/15/25). Minutes, no new export.
-6. **Update `scripts/kazakhstan/crop_predictor.py`** to pixel training + `StandardScaler`
+6. **Update `experiments/kazakhstan/crop_predictor.py`** to pixel training + `StandardScaler`
    once step 1 confirms the gain.
 7. **A third spatial cluster**, so generalisation rests on more than two folds.
 8. Audit the 33 multi-label fields.

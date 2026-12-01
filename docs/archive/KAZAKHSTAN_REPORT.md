@@ -102,12 +102,12 @@ primary metric.** In the south test fold three of four classes have n=4.
 
 | file | purpose |
 |---|---|
-| `scripts/data/shapefiles_to_points.py` | merges 219 shapefiles → WGS84 GeoJSON + CSV, with a bbox sanity check |
-| `scripts/data/parse_field_labels.py` | parses the Russian .docx, stem-normalises crop names, spatially joins to polygons |
-| `scripts/data/gee_export_timeseries.js` | Earth Engine export of monthly Sentinel-2 composites |
-| `scripts/data/qc_timeseries.py` | pre-inference QC: completeness, value range, NDVI/NDSI seasonal profile, per-crop curves |
-| `scripts/data/make_dataset_from_csv.py` | reflectance CSV → model-ready HDF5 (`--missing`, `--drop-snow`) |
-| `scripts/kazakhstan/evaluate_kz.py` | zero-shot sweep + linear probe with north/south spatial CV |
+| `inference/prepare/shapefiles_to_points.py` | merges 219 shapefiles → WGS84 GeoJSON + CSV, with a bbox sanity check |
+| `inference/prepare/parse_field_labels.py` | parses the Russian .docx, stem-normalises crop names, spatially joins to polygons |
+| `inference/prepare/gee_export_timeseries.js` | Earth Engine export of monthly Sentinel-2 composites |
+| `inference/prepare/qc_timeseries.py` | pre-inference QC: completeness, value range, NDVI/NDSI seasonal profile, per-crop curves |
+| `inference/prepare/make_dataset_from_csv.py` | reflectance CSV → model-ready HDF5 (`--missing`, `--drop-snow`) |
+| `experiments/kazakhstan/evaluate_kz.py` | zero-shot sweep + linear probe with north/south spatial CV |
 
 All run inside Docker (`tsclip-cpu`); there is no local Python on this machine.
 
@@ -319,7 +319,7 @@ guard and a class-completeness assertion were added.
 
 ## 7. What to do next
 
-1. **Re-run the GEE export.** `scripts/data/gee_export_timeseries.js` has been
+1. **Re-run the GEE export.** `inference/prepare/gee_export_timeseries.js` has been
    rewritten to sample **25 individual interior pixels per field**
    (`ee.Reducer.first()`, inward 30 m buffer to avoid field edges, fixed seed).
    Output ≈ 219 × 25 × 12 = 65 700 rows.

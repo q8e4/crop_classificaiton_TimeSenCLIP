@@ -181,8 +181,8 @@ Logistic regression on frozen embeddings, `class_weight='balanced'`, `C=1.0`.
 | majority baseline | — | — | 22.4 % |
 
 > **PROVENANCE WARNING (2026-11-03):** the raw-spectra and NDVI rows of this
-> table have **no surviving script or output file** — no code in `scripts/` or
-> `verify/` computes a raw-spectra or NDVI baseline, and no file in `outputs/`
+> table have **no surviving script or output file** — no code in `inference/` or
+> `experiments/verify/` computes a raw-spectra or NDVI baseline, and no file in `outputs/`
 > contains these values. Only the TimeSenCLIP+logreg row (59.2 / 50.5) is
 > reproducible, from `outputs/kz_pixels_results.json`. The comparison was also
 > never re-run at the final pixel-trained + standardised configuration. Treat
@@ -230,24 +230,24 @@ trading accuracy for minority recall. Judge on macro-F1.
 
 ```bash
 # 1. shapefiles -> WGS84
-python scripts/data/shapefiles_to_points.py --input-dir <shapefiles> --out data/kz_fields
+python inference/prepare/shapefiles_to_points.py --input-dir <shapefiles> --out data/kz_fields
 
 # 2. labels
-python scripts/data/parse_field_labels.py --docx reference/field_labels.docx \
+python inference/prepare/parse_field_labels.py --docx reference/field_labels.docx \
     --fields data/kz_fields.geojson --out data/kz_labels
 
-# 3. Earth Engine: run scripts/data/gee_export_timeseries.js (per-pixel)
+# 3. Earth Engine: run inference/prepare/gee_export_timeseries.js (per-pixel)
 
 # 4. CSV -> HDF5
-python scripts/data/make_pixel_dataset.py --input <gee.csv> \
+python inference/prepare/make_pixel_dataset.py --input <gee.csv> \
     --output data/prepared/kz2025_pixels.h5
 
 # 5. train once
-python scripts/kazakhstan/crop_predictor.py fit --pixels data/prepared/kz2025_pixels.h5 \
+python experiments/kazakhstan/crop_predictor.py fit --pixels data/prepared/kz2025_pixels.h5 \
     --labels data/kz_labels.csv --model artifacts/kz_probe.joblib
 
 # 6. predict
-python scripts/kazakhstan/crop_predictor.py predict --pixels <new.h5> \
+python experiments/kazakhstan/crop_predictor.py predict --pixels <new.h5> \
     --model artifacts/kz_probe.joblib --out outputs/predictions.csv
 ```
 

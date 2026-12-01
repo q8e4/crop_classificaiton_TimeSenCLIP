@@ -7,7 +7,7 @@ been presented.
 
 > ## AMENDMENT 2026-11-04 — read this before any number below
 >
-> `scripts/kazakhstan/robustness.py` (new, log in `outputs/robustness.log`) swept three
+> `experiments/kazakhstan/robustness.py` (new, log in `outputs/robustness.log`) swept three
 > choices that no error bar in this project covered. Two headline claims do not
 > survive it.
 >
@@ -58,7 +58,7 @@ been presented.
 
 This is **not** a summary of `TECHNICAL_WRITEUP.md`. That document reports the
 work. This one audits it. Before writing it I went through `outputs/`,
-`scripts/` and `verify/` and checked which numbers still have a file on disk
+`inference/`, `experiments/` and `timesenclip/` and checked which numbers still have a file on disk
 behind them. **One major claim does not**, and it is one I have repeatedly
 called load-bearing. §6.1 is that disclosure; read it before anything else.
 
@@ -95,7 +95,7 @@ throughout, in every experiment in this repo.
 
 ### 2.1 Reimplemented inference rather than patching upstream
 
-`docs/UPSTREAM_BUGS.md` documents nine defects (`verify/upstream_bugs.py`
+`docs/UPSTREAM_BUGS.md` documents nine defects (`experiments/verify/upstream_bugs.py`
 reproduces seven of them directly). The decisive ones: the
 zero-shot script does not parse; `--label_type crop` and `--label_type
 bioregion` score against *land-cover* labels; `--label_type nuts` raises
@@ -107,7 +107,7 @@ inspection** — because a visual review would not have caught the next item.
 
 ### 2.2 Bit-exactness as the acceptance test
 
-`verify/preprocessing_bit_exact.py` runs upstream's own `get_data` beside ours
+`experiments/verify/preprocessing_bit_exact.py` runs upstream's own `get_data` beside ours
 over all 79 Malta points and reports `max |difference| = 0.000e+00`.
 
 The first attempt disagreed by 0.55 in normalised units. Cause:
@@ -248,7 +248,7 @@ Why `phenology` won, with both parts measured:
   zones. So nested selection shows the winner is *stable across zones* — it does
   not independently quantify the selection bias.
 
-**Mechanism.** `verify/prompt_geometry.py` computes this without labels at all:
+**Mechanism.** `experiments/verify/prompt_geometry.py` computes this without labels at all:
 the four crop-name text anchors sit at pairwise cosine **> 0.76** (`bare`: mean
 0.807, min 0.759), against a calibration of 0.595 for `"a field of wheat"` vs
 `"a photograph of a cat on a sofa"`. CLIP's text space is a narrow cone. And
@@ -321,7 +321,7 @@ zone.
 
 ### 4.2b Robustness sweep — **MEASURED 2026-11-04**, `outputs/robustness.log`
 
-Three choices that no reported error bar covered. `scripts/kazakhstan/robustness.py`.
+Three choices that no reported error bar covered. `experiments/kazakhstan/robustness.py`.
 
 **(a) The pixel draw.** The 25 pixels were drawn once in GEE with `SEED = 42`
 and frozen into the HDF5. A truly independent draw needs a new export, but
@@ -564,7 +564,7 @@ Claims I will stand behind, with the evidence named:
 1. **Zero-shot TimeSenCLIP does not work on this data, and the reason is
    structural.** 12.4 % accuracy, wheat predicted zero times out of 198. CLIP's
    four crop-name anchors sit at cosine > 0.76 — label-free, reproducible by
-   `verify/prompt_geometry.py`, a property of CLIP rather than of our setup.
+   `experiments/verify/prompt_geometry.py`, a property of CLIP rather than of our setup.
 2. **Prompt engineering does not rescue it.** Four variants designed from that
    geometry, committed before scoring, all lost. The theory was tested and
    falsified.
@@ -587,7 +587,7 @@ Claims I will stand behind, with the evidence named:
 10. **The preprocessing is bit-exact against upstream**, and the `torch.median`
     tie-break is a real trap for any reimplementation.
 11. **The model is the published one, loaded and run correctly — measured, not
-    argued (2026-11-04).** `verify/encoder_bit_exact.py` loads the checkpoint
+    argued (2026-11-04).** `experiments/verify/encoder_bit_exact.py` loads the checkpoint
     into upstream's own encoder class (imported straight from
     `repo/src/models/encoder.py`) and into ours, and compares outputs:
     **`max|diff| = 0.000e+00` on all 1,571 inputs tested** — synthetic, real
@@ -596,7 +596,7 @@ Claims I will stand behind, with the evidence named:
     "same weights → same input → same output" is closed numerically. **No
     result in this project can be attributed to a mis-implemented model.**
 12. **The whole pipeline matches upstream, component by component
-    (2026-11-04).** `verify/pipeline_equivalence.py` imports upstream's own
+    (2026-11-04).** `experiments/verify/pipeline_equivalence.py` imports upstream's own
     modules out of `repo/` and compares everything between the raw file and the
     final score: **37 checks passed, 0 failed, 2 deliberate deviations.**
     Normalisation constants and band order identical; all six prompt banks
@@ -631,9 +631,9 @@ encoder "earns its place" rather than merely reshuffling its input:
 I checked today. **Only the first row is reproducible.** 59.2 / 50.5 are in
 `outputs/kz_pixels_results.json`. For the other four rows:
 
-- **No script** in `scripts/` or `verify/` computes a raw-spectra or NDVI
+- **No script** in `inference/`, `experiments/` or `experiments/verify/` computes a raw-spectra or NDVI
   feature baseline. The only file mentioning NDVI at all is
-  `scripts/data/qc_timeseries.py`, a quality-control script.
+  `inference/prepare/qc_timeseries.py`, a quality-control script.
 - **No file** in `outputs/` contains those values.
 - `outputs/kz_raw.json` is *not* the source. Its `"input"` is
   `kz2025_raw.h5` — a different *input variant* fed through the encoder, not raw
@@ -677,7 +677,7 @@ the earlier run's output. Consequently these have **NO PROVENANCE**:
 | in-sample 66.8 vs 61.1 for C=10 vs C=1 | no log |
 | `mlp_64` 70.2 vs `logreg` 59.3 — the evidence for the scaler confound | no log |
 | timings: 3,322 s → 15.2 s; lbfgs 69 iterations / 6.5 s; tol=1e-3 → 98.4 % identical | interactive, no log |
-| polygon-median cost 68.0 → 45.3 % top-1 | no log, **but recorded in the header comment of `scripts/data/gee_export_timeseries.js`**, together with a detail I had not quoted ("only 54.7 % of predictions still agree") — which indicates a real measurement was made. Still an in-code assertion, not evidence |
+| polygon-median cost 68.0 → 45.3 % top-1 | no log, **but recorded in the header comment of `inference/prepare/gee_export_timeseries.js`**, together with a detail I had not quoted ("only 54.7 % of predictions still agree") — which indicates a real measurement was made. Still an in-code assertion, not evidence |
 | "averaging spectra first costs 6.7 pp" | no log |
 | word ablation: dropping `"blue flowering"` costs 17 macro-F1 points | no log |
 | snow ablation 0.272 vs 0.279 | `kz_nosnow.json` exists but I did not locate these two specific values in it today |
@@ -692,7 +692,7 @@ row in that table until it has been re-run, and neither should I.
 
 ### 6.2b Every `T = 1` figure is measuring the wrong input
 
-Found 2026-11-04 by `verify/pipeline_equivalence.py`, and it affects
+Found 2026-11-04 by `experiments/verify/pipeline_equivalence.py`, and it affects
 `RESULTS.md` §4 and `HEADS_REPORT.md` §7.
 
 Upstream reaches a single timestep by medianing the **raw acquisitions** and
@@ -774,7 +774,7 @@ for the model I am recommending, it does not exist.
 not the ~69 configuration. That was deliberate — I did not want to ship an
 unvalidated gain before §6.4 runs — but it means "the model" means two different
 things depending on whether you read the report or load the file.
-`scripts/kazakhstan/crop_predictor.py` likewise.
+`experiments/kazakhstan/crop_predictor.py` likewise.
 
 `artifacts/text_classifiers.pt` also still carries a stale 8-class `kz_crops`
 entry that nothing uses.
@@ -868,26 +868,26 @@ class the model is best at has a phenological curve it has never seen.
 
 ```bash
 # verification (re-runnable, no dataset needed beyond prepared files)
-python verify/preprocessing_bit_exact.py     # input:   max diff 0.000e+00
-python verify/encoder_bit_exact.py           # encoder: max diff 0.000e+00
-python verify/pipeline_equivalence.py        # 37 checks, 0 failed, 2 deviations
-python verify/upstream_bugs.py               # defects 1-7, demonstrated
-python verify/prompt_geometry.py             # CLIP anchor cosines, label-free
+python experiments/verify/preprocessing_bit_exact.py     # input:   max diff 0.000e+00
+python experiments/verify/encoder_bit_exact.py           # encoder: max diff 0.000e+00
+python experiments/verify/pipeline_equivalence.py        # 37 checks, 0 failed, 2 deviations
+python experiments/verify/upstream_bugs.py               # defects 1-7, demonstrated
+python experiments/verify/prompt_geometry.py             # CLIP anchor cosines, label-free
 
 # Europe
-python scripts/data/prepare_sen4map.py --input data/raw/Malta.h5 data/raw/Luxembourg.h5 \
+python experiments/europe/prepare_sen4map.py --input data/raw/Malta.h5 data/raw/Luxembourg.h5 \
                                   --output data/prepared/mt_lu_1x1.h5
-python scripts/zeroshot/sweep.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lc
+python experiments/europe/sweep.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lc
 
 # Kazakhstan zero-shot + field-mean probe  -> outputs/kz_pixels_results.json
-python scripts/kazakhstan/evaluate_kz_pixels.py
+python experiments/kazakhstan/evaluate_kz_pixels.py
 
 # heads (HEAD_JOBS=4 is a memory limit, not just speed: 8 workers each import
 # torch and reached 2.8 GB of a 3.8 GB container, which got a run reaped)
 docker run --rm -e HEAD_JOBS=4 -v "$PWD:/work" -w /work tsclip-cpu \
-  python -I -u scripts/kazakhstan/train_heads.py --seeds 10 --out outputs/heads_results.json
+  python -I -u experiments/kazakhstan/train_heads.py --seeds 10 --out outputs/heads_results.json
 docker run --rm -e HEAD_JOBS=4 -v "$PWD:/work" -w /work tsclip-cpu \
-  python -I -u scripts/kazakhstan/final_metrics.py
+  python -I -u experiments/kazakhstan/final_metrics.py
 ```
 
 Surviving evidence files: `outputs/final_metrics.json`, `final_metrics.log`,

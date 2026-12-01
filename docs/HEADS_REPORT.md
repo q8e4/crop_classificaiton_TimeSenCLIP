@@ -1,7 +1,7 @@
 # Trainable heads on frozen TimeSenCLIP embeddings — run 3
 
 **Date:** 2026-10-30
-**Scripts:** `scripts/kazakhstan/train_heads.py`, `scripts/kazakhstan/final_metrics.py`
+**Scripts:** `experiments/kazakhstan/train_heads.py`, `experiments/kazakhstan/final_metrics.py`
 **Raw numbers:** `outputs/final_metrics.json`, `outputs/final_metrics.log`,
 `outputs/heads_zoo_partial.log`
 **Relation to earlier work:** extends `FINAL_REPORT.md` §5. Nothing here
@@ -240,13 +240,13 @@ direction. Worth re-running with 10 seeds.
 # full experiment: leakage, zoo, aggregation, input variants, binary,
 # permutation control, nested selection
 docker run --rm -e HEAD_JOBS=4 -v "$PWD:/work" -w /work tsclip-cpu \
-  python -I -u scripts/kazakhstan/train_heads.py --seeds 10 \
+  python -I -u experiments/kazakhstan/train_heads.py --seeds 10 \
     --out outputs/heads_results.json
 
 # just the final metrics table (macro-F1, accuracy, per-class P/R/F1,
 # confusion, bootstrap CIs) for the candidate heads
 docker run --rm -e HEAD_JOBS=4 -v "$PWD:/work" -w /work tsclip-cpu \
-  python -I -u scripts/kazakhstan/final_metrics.py
+  python -I -u experiments/kazakhstan/final_metrics.py
 ```
 
 **`HEAD_JOBS` matters.** Each loky worker is a fresh process importing torch,
@@ -279,5 +279,5 @@ Two performance notes, both measured:
 5. **Sweep the pixel count.** 25 was chosen, never tuned; only 1 vs 25 was
    compared (+18.2 pp). Testing 5/10/15/25 is pure re-averaging of embeddings
    that already exist — minutes, no new export.
-6. **Update `scripts/kazakhstan/crop_predictor.py`** to pixel-training + `StandardScaler`
+6. **Update `experiments/kazakhstan/crop_predictor.py`** to pixel-training + `StandardScaler`
    once step 1 confirms the gain. Until then the deployed probe stays as is.

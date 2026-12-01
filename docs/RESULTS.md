@@ -28,7 +28,7 @@ So `test.sh`'s `TimeSenCLIP_TSMixAug_encoder.pt` and the published
 
 ## 2. Preprocessing is bit-exact against upstream
 
-`verify/preprocessing_bit_exact.py` runs upstream's own
+`experiments/verify/preprocessing_bit_exact.py` runs upstream's own
 `BaseSen4MapDataset.get_data` (transcribed verbatim from
 `src/Data/lucas_sen_data.py`) next to this package's path, over all 79 Malta
 points:
@@ -62,7 +62,7 @@ to get right.**
 ## 2b. The encoder is bit-exact against upstream too (2026-11-04)
 
 §2 proves the model's *input* is identical to upstream's. This closes the other
-half. `verify/encoder_bit_exact.py` imports the encoder class **directly from
+half. `experiments/verify/encoder_bit_exact.py` imports the encoder class **directly from
 `repo/src/models/encoder.py`**, loads the published checkpoint into it and into
 ours with identical constructor arguments, and compares the 512-d embeddings.
 
@@ -103,7 +103,7 @@ code.
 
 §1 covers the checkpoint, §2 the input, §2b the encoder. This closes the rest:
 every constant, list, mapping, prompt string, convention and formula between
-the raw file and the final score. `verify/pipeline_equivalence.py` checks them
+the raw file and the final score. `experiments/verify/pipeline_equivalence.py` checks them
 **programmatically**, not by eye, by importing upstream's own modules out of
 `repo/` and comparing.
 
@@ -186,8 +186,8 @@ positional-encoding path (`median(dim=2)`).
 Reproduce:
 
 ```bash
-python verify/pipeline_equivalence.py              # 34 checks
-python verify/pipeline_equivalence.py --with-clip  # + the text classifier
+python experiments/verify/pipeline_equivalence.py              # 34 checks
+python experiments/verify/pipeline_equivalence.py --with-clip  # + the text classifier
 ```
 
 ---
@@ -254,7 +254,7 @@ checkpoint.** Correct model, correct configuration.
 
 **One discrepancy, upstream's not ours.** The paper's prose says "38 specific
 crop types" (§3) and "39 crop types" (§5) in different places, while upstream's
-`crop_labels` dict — the source `scripts/internal/_gen_taxonomy.py` generates our
+`crop_labels` dict — the source `experiments/internal/_gen_taxonomy.py` generates our
 taxonomy from — holds **40** unique values. Our "40 cls" is faithful to the
 code that is actually executed. Land cover (8) and land use (16) match the paper
 exactly.
@@ -310,9 +310,9 @@ What the comparison does establish:
 Reproduce:
 
 ```bash
-python scripts/data/prepare_sen4map.py --input data/raw/Malta.h5 data/raw/Luxembourg.h5 \
+python experiments/europe/prepare_sen4map.py --input data/raw/Malta.h5 data/raw/Luxembourg.h5 \
                                   --output data/prepared/mt_lu_1x1.h5
-python scripts/zeroshot/sweep.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lc
+python experiments/europe/sweep.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lc
 ```
 
 ### Geographic variance is large — do not evaluate on one country

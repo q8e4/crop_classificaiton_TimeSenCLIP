@@ -21,7 +21,7 @@
 Форма команды в PowerShell:
 
 ```powershell
-docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -I -u scripts/имя.py
+docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu python -I -u inference/predict.py
 ```
 
 - `--rm` — удалить контейнер после выхода
@@ -84,11 +84,11 @@ docker ps
 ```powershell
 # скачать чекпойнт (32 МБ)
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/setup/download_weights.py
+  python -I -u inference/download_weights.py
 
 # самопроверка: синтезирует данные, датасет не нужен
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/setup/smoke_test.py --checkpoint checkpoints/TimeSenCLIP_1x1.ckpt
+  python -I -u experiments/setup/smoke_test.py --checkpoint checkpoints/TimeSenCLIP_1x1.ckpt
 ```
 
 **Что проверяет `smoke_test.py`:** что чекпойнт грузится с `strict=True`, что
@@ -124,7 +124,7 @@ docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
 
 ```powershell
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u verify/upstream_bugs.py
+  python -I -u experiments/verify/upstream_bugs.py
 ```
 
 1. `zeroshot.py` **не является валидным Python** — падает на разборе. То есть
@@ -141,7 +141,7 @@ docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
 
 ```powershell
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u verify/preprocessing_bit_exact.py
+  python -I -u experiments/verify/preprocessing_bit_exact.py
 ```
 
 Скрипт запускает **родной** `BaseSen4MapDataset.get_data` из upstream рядом с
@@ -175,7 +175,7 @@ Upstream собирает месячные композиты через `torch.
 
 ```powershell
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -u verify/encoder_bit_exact.py
+  python -u experiments/verify/encoder_bit_exact.py
 ```
 
 Скрипт импортирует класс энкодера **напрямую из
@@ -208,12 +208,12 @@ PASS: the encoders are BIT-IDENTICAL on every input tested.
 ### 1.3в Аудит всего остального пайплайна (прогнано 2026-11-04)
 
 §1.1–1.3б покрывают чекпойнт, вход и энкодер. Это закрывает всё между сырым
-файлом и финальной оценкой. `verify/pipeline_equivalence.py` импортирует
+файлом и финальной оценкой. `experiments/verify/pipeline_equivalence.py` импортирует
 модули upstream прямо из `repo/` и сверяет **программно, а не глазами**.
 
 ```powershell
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -u verify/pipeline_equivalence.py --with-clip
+  python -u experiments/verify/pipeline_equivalence.py --with-clip
 ```
 
 **Результат: 37 проверок пройдено, 0 провалов, 2 осознанных отклонения.**
@@ -280,13 +280,13 @@ upstream и по входу, и по позиционной кодировке.
 ```powershell
 # сырой Sen4Map -> компактный 1x1 (делается один раз)
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/data/prepare_sen4map.py `
+  python -I -u experiments/europe/prepare_sen4map.py `
     --input data/raw/Malta.h5 data/raw/Luxembourg.h5 `
     --output data/prepared/mt_lu_1x1.h5
 
 # перебор: банк промптов x clamp x временной режим
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/zeroshot/sweep.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lc
+  python -I -u experiments/europe/sweep.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lc
 ```
 
 419 реальных точек LUCAS (Мальта 79 + Люксембург 340) → `outputs/sweep_*.json`,
@@ -340,28 +340,28 @@ docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
 ```powershell
 # 1. шейпфайлы -> единый слой WGS84
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/data/shapefiles_to_points.py `
+  python -I -u inference/prepare/shapefiles_to_points.py `
     --input-dir <папка с шейпфайлами> --out data/kz_fields
 
 # 2. метки из .docx + пространственное соединение с полигонами
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/data/parse_field_labels.py `
+  python -I -u inference/prepare/parse_field_labels.py `
     --docx reference/field_labels.docx --fields data/kz_fields.geojson --out data/kz_labels
 
 # 3. Google Earth Engine — ЭТО ЗАПУСКАЕШЬ ТЫ, не я (нужны твои креденшелы)
 #    Assets -> NEW -> Shape files -> загрузить data/kz_fields.zip
-#    открыть scripts/data/gee_export_timeseries.js в code editor, задать ASSET и YEAR
+#    открыть inference/prepare/gee_export_timeseries.js в code editor, задать ASSET и YEAR
 #    Run -> вкладка Tasks -> Run на задаче экспорта
 
 # 4. CSV из GEE -> HDF5
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/data/make_pixel_dataset.py `
+  python -I -u inference/prepare/make_pixel_dataset.py `
     --input data/timesenclip_kz_pixels_2025.csv `
     --output data/prepared/kz2025_pixels.h5
 
 # 5. контроль качества временного ряда ДО инференса
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/data/qc_timeseries.py --input data/timesenclip_kz_2025.csv
+  python -I -u inference/prepare/qc_timeseries.py --input data/timesenclip_kz_2025.csv
 ```
 
 ### Ключевое решение этапа: 25 пикселей, а не медиана полигона
@@ -370,7 +370,7 @@ docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
 модели он неверен: рецептивное поле — **один пиксель**, и усреднение 265 га — это
 вход вне обучающего распределения.
 
-Цена измерена и записана в шапке `scripts/data/gee_export_timeseries.js`:
+Цена измерена и записана в шапке `inference/prepare/gee_export_timeseries.js`:
 медианная редукция патча 64×64 вместо центрального пикселя роняет zero-shot
 land cover с **68.0 % до 45.3 %**, и только 54.7 % предсказаний совпадают.
 
@@ -422,14 +422,14 @@ Accuracy здесь почти бесполезна. Везде использу
 ```powershell
 # полный метод, читаемая версия: четыре шага, форма тензора печатается на каждом
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/kazakhstan/zeroshot_kz.py
+  python -I -u experiments/kazakhstan/zeroshot_kz.py
 
 # геометрия текстовых якорей CLIP — БЕЗ МЕТОК ВООБЩЕ
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u verify/prompt_geometry.py
+  python -I -u experiments/verify/prompt_geometry.py
 ```
 
-**Начинай чтение кода именно с `verify/prompt_geometry.py` — 59 строк, самый
+**Начинай чтение кода именно с `experiments/verify/prompt_geometry.py` — 59 строк, самый
 маленький файл в проекте, и он объясняет главный результат.**
 
 ### Результат
@@ -507,7 +507,7 @@ D:           ячмень 0.2190 (1-й) ... пшеница 0.1754 (ПОСЛЕД�
 
 ```powershell
 docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/kazakhstan/evaluate_kz_pixels.py
+  python -I -u experiments/kazakhstan/evaluate_kz_pixels.py
 ```
 
 → `outputs/kz_pixels_results.json`
@@ -551,11 +551,11 @@ docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu `
 ```powershell
 # полный эксперимент (7 секций). HEAD_JOBS=4 — ЭТО ОГРАНИЧЕНИЕ ПАМЯТИ
 docker run --rm -e HEAD_JOBS=4 -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/kazakhstan/train_heads.py --seeds 10 --out outputs/heads_results.json
+  python -I -u experiments/kazakhstan/train_heads.py --seeds 10 --out outputs/heads_results.json
 
 # только финальная таблица метрик для 4 кандидатов + бинарная
 docker run --rm -e HEAD_JOBS=4 -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/kazakhstan/final_metrics.py
+  python -I -u experiments/kazakhstan/final_metrics.py
 ```
 
 → `outputs/heads_zoo_partial.log`, `outputs/final_metrics.json`, `.log`
@@ -627,7 +627,7 @@ logreg, поэтому небрежный протокол не просто з�
 
 ```powershell
 docker run --rm -e HEAD_JOBS=4 -v "${PWD}:/work" -w /work tsclip-cpu `
-  python -I -u scripts/kazakhstan/train_heads.py --seeds 1 --out outputs/check.json
+  python -I -u experiments/kazakhstan/train_heads.py --seeds 1 --out outputs/check.json
 ```
 
 Первая секция вывода — именно эта таблица.
@@ -766,7 +766,7 @@ docker run --rm -e HEAD_JOBS=4 -v "${PWD}:/work" -w /work tsclip-cpu `
 **Зачем:** проверить, под какими из опубликованных чисел реально лежит файл на
 диске.
 
-Делалось руками: обход `outputs/`, `scripts/`, `verify/`, сверка с таблицами в
+Делалось руками: обход `outputs/`, `inference/`, `experiments/`, сверка с таблицами в
 документах. Результат — `docs/HONEST_ASSESSMENT.md`.
 
 ### Нашлась одна серьёзная вещь
@@ -779,9 +779,9 @@ docker run --rm -e HEAD_JOBS=4 -v "${PWD}:/work" -w /work tsclip-cpu `
 
 Что обнаружилось при проверке:
 
-- **Ни один скрипт** в `scripts/` или `verify/` не считает базовый уровень на
+- **Ни один скрипт** в `inference/` или `experiments/` не считает базовый уровень на
   сырых спектрах или NDVI. Единственный файл, упоминающий NDVI, —
-  `scripts/data/qc_timeseries.py`, скрипт контроля качества.
+  `inference/prepare/qc_timeseries.py`, скрипт контроля качества.
 - **Ни один файл** в `outputs/` не содержит чисел 38.1 / 44.3 / 41.2.
 - `outputs/kz_raw.json` — **не источник**. Его `"input"` — `kz2025_raw.h5`,
   это другой **вариант входа, прогнанный через энкодер**, а не сырые спектры как
@@ -832,12 +832,12 @@ docker run --rm -e HEAD_JOBS=4 -v "${PWD}:/work" -w /work tsclip-cpu `
 
 | № | файл | строк | что поймёшь |
 |---|---|---:|---|
-| 1 | `verify/prompt_geometry.py` | **59** | почему zero-shot провалился. Без меток вообще |
+| 1 | `experiments/verify/prompt_geometry.py` | **59** | почему zero-shot провалился. Без меток вообще |
 | 2 | `timesenclip/preprocess.py` | 189 | что именно модель видит на входе; ловушка `_median` |
 | 3 | `timesenclip/encoder.py` | 224 | архитектура: 1 пиксель × 12 шагов × 10 каналов → 512 |
-| 4 | `scripts/kazakhstan/zeroshot_kz.py` | 181 | весь zero-shot, написан чтобы читаться: формы печатаются на каждом шаге |
-| 5 | `scripts/kazakhstan/final_metrics.py` | 142 | вся цепочка от HDF5 до таблицы метрик. `load()` — строки 33–62 |
-| 6 | `scripts/kazakhstan/train_heads.py` | 789 | главный. Не целиком — по функциям ниже |
+| 4 | `experiments/kazakhstan/zeroshot_kz.py` | 181 | весь zero-shot, написан чтобы читаться: формы печатаются на каждом шаге |
+| 5 | `experiments/kazakhstan/final_metrics.py` | 142 | вся цепочка от HDF5 до таблицы метрик. `load()` — строки 33–62 |
+| 6 | `experiments/kazakhstan/train_heads.py` | 789 | главный. Не целиком — по функциям ниже |
 
 Внутри `train_heads.py` важны шесть мест:
 

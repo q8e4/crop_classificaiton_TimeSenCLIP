@@ -35,14 +35,14 @@ Every command below is `docker run ...`, so make an alias for the session:
 function tsc { docker run --rm -v "${PWD}:/work" -w /work tsclip-cpu @args }
 ```
 
-Now `tsc python scripts/setup/smoke_test.py` runs inside the container against this folder.
+Now `tsc python experiments/setup/smoke_test.py` runs inside the container against this folder.
 
 ---
 
 ## 2. Check the install
 
 ```powershell
-tsc python scripts/setup/smoke_test.py
+tsc python experiments/setup/smoke_test.py
 ```
 
 Expect `All checks passed.` at the end. This needs no data — if it fails, stop
@@ -56,14 +56,14 @@ and fix that first.
 `data/prepared/mt_lu_1x1.h5`:
 
 ```powershell
-tsc python scripts/zeroshot/infer.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lc
+tsc python experiments/europe/infer.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lc
 ```
 
 Expect ~68% top-1. Try the other taxonomies (`lu`, `crop`) and prompt banks:
 
 ```powershell
-tsc python scripts/zeroshot/infer.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lu --template Generic_SATGeneric
-tsc python scripts/zeroshot/sweep.py  --input data/prepared/mt_lu_1x1.h5 --taxonomy lu
+tsc python experiments/europe/infer.py --input data/prepared/mt_lu_1x1.h5 --taxonomy lu --template Generic_SATGeneric
+tsc python experiments/europe/sweep.py  --input data/prepared/mt_lu_1x1.h5 --taxonomy lu
 ```
 
 ---
@@ -97,12 +97,12 @@ $C = "Slovenia"
 curl.exe -L --progress-bar -o "data\raw\$C.h5" `
     "https://datapub.fz-juelich.de/sen4map/country-wise/$C.h5"
 
-tsc python scripts/data/prepare_sen4map.py `
+tsc python experiments/europe/prepare_sen4map.py `
     --input "data/raw/$C.h5" --output "data/prepared/${C}_1x1.h5" --workers 6
 
 Remove-Item "data\raw\$C.h5"          # reclaim the GBs
 
-tsc python scripts/zeroshot/infer.py --input "data/prepared/${C}_1x1.h5" --taxonomy lc
+tsc python experiments/europe/infer.py --input "data/prepared/${C}_1x1.h5" --taxonomy lc
 ```
 
 `--workers 6` suits your 4-core/8-thread CPU. Expect roughly 10-30 points/sec,
@@ -119,7 +119,7 @@ or pass them all to `prepare_sen4map.py` at once. The cleanest loop:
 foreach ($C in @("Slovenia","Estonia","Ireland","Croatia")) {
     curl.exe -L --progress-bar -o "data\raw\$C.h5" `
         "https://datapub.fz-juelich.de/sen4map/country-wise/$C.h5"
-    tsc python scripts/data/prepare_sen4map.py `
+    tsc python experiments/europe/prepare_sen4map.py `
         --input "data/raw/$C.h5" --output "data/prepared/${C}_1x1.h5" --workers 6
     Remove-Item "data\raw\$C.h5"
 }
@@ -127,11 +127,11 @@ foreach ($C in @("Slovenia","Estonia","Ireland","Croatia")) {
 
 Peak disk is just the largest single file (~13 GB), never the sum.
 
-Then score them together — `scripts/data/prepare_sen4map.py` also accepts several raw
+Then score them together — `experiments/europe/prepare_sen4map.py` also accepts several raw
 inputs in one go if you prefer a single output file:
 
 ```powershell
-tsc python scripts/zeroshot/infer.py --input data/prepared/Slovenia_1x1.h5 --taxonomy lc
+tsc python experiments/europe/infer.py --input data/prepared/Slovenia_1x1.h5 --taxonomy lc
 ```
 
 ---

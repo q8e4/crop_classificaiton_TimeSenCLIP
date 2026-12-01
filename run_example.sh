@@ -9,11 +9,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 echo "== 1/5  model weights (32 MB) =============================="
-python scripts/setup/download_weights.py
+python inference/download_weights.py
 
 echo
 echo "== 2/5  self-check, no data needed ========================="
-python scripts/setup/smoke_test.py
+python experiments/setup/smoke_test.py
 
 echo
 echo "== 3/5  sample data (354 MB) ==============================="
@@ -28,7 +28,7 @@ fi
 
 echo
 echo "== 4/5  prepare: 354 MB raw -> ~0.1 MB of pixel series ====="
-python scripts/data/prepare_sen4map.py \
+python experiments/europe/prepare_sen4map.py \
     --input  data/raw/Malta.h5 \
     --output data/prepared/malta_1x1.h5 \
     --workers 4 --overwrite
@@ -36,7 +36,7 @@ python scripts/data/prepare_sen4map.py \
 echo
 echo "== 5/5  zero-shot inference ================================"
 for tax in lc lu crop; do
-    python scripts/zeroshot/infer.py \
+    python experiments/europe/infer.py \
         --input data/prepared/malta_1x1.h5 \
         --taxonomy "$tax" \
         --tag "malta_$tax"
@@ -44,7 +44,7 @@ for tax in lc lu crop; do
 done
 
 echo "== prompt-bank sweep (land cover) =========================="
-python scripts/zeroshot/sweep.py \
+python experiments/europe/sweep.py \
     --input data/prepared/malta_1x1.h5 \
     --taxonomy lc --time-frames 12 4 1 \
     --out outputs/sweep_malta_lc.json
