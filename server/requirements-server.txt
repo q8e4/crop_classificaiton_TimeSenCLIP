@@ -1,0 +1,26 @@
+# Server-side dependency set for the Akmola census run.
+#
+# Deliberately NOT a copy of ../requirements.txt: that file is the inference
+# contract for the repo as a whole. This one adds what the raster exporter
+# needs (Pillow) and the notebook needs (ipykernel), and nothing else.
+#
+# torch is installed separately by setup.sh -- the CUDA build is ~2.5 GB and
+# which wheel is right depends on the driver, so it does not belong in a flat
+# requirements file.
+
+numpy>=1.24,<3
+einops>=0.7
+h5py>=3.8
+pandas>=2.0
+scikit-learn>=1.3
+tqdm>=4.65
+joblib>=1.3
+
+# The raster exporter writes PNGs. Missing from ../requirements.txt because
+# nothing in the inference path needed it before export_viz_raster.py.
+Pillow>=10.0
+
+# Jupyter kernel only -- not the full notebook server. Install jupyterlab
+# yourself if the server does not already run one.
+ipykernel>=6.25
+matplotlib>=3.7
