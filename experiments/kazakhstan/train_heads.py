@@ -186,6 +186,66 @@ class MLPHead:
             return torch.softmax(self.net_(torch.from_numpy(Xs)), dim=1).numpy()
 
 
+class WithinFieldWhitener:
+    """ZCA whitening against the WITHIN-FIELD covariance.
+
+    A crop is constant inside a polygon by construction, so any direction along
+    which pixels OF THE SAME FIELD disagree is carrying something else: soil
+    patches, moisture, slope, sensor noise. Dividing those directions by their
+    own standard deviation tells the classifier to stop listening to them.
+
+    Measured motivation on the 2025 census (server/embedding_analysis.ipynb):
+    field identity explains 59.7% of the embedding variance, crop identity only
+    10.3%, and a cosine-to-class-centroid classifier scores 65.2% against a
+    81.3% majority baseline -- the class signal is real but does not live in the
+    dominant directions.
+
+    This is the first half of LDA with FIELD, not class, as the grouping. That
+    swap is the point: field membership is not a label. Every pixel of all 215
+    fields carries it, including the 17 with no usable crop label, so fitting
+    this leaks nothing about the target.
+
+    Shrinkage toward a scaled identity keeps the inverse square root stable;
+    512x512 from ~10^6 residuals is well conditioned, but a fold that samples
+    few pixels is not.
+
+    Caveat worth remembering when reading per-field results: a polygon holding
+    TWO crops has real class signal in its within-field variance, and this
+    suppresses it. The 30 m inward buffer helps but does not remove the case.
+    """
+
+    def __init__(self, shrinkage=0.1):
+        self.shrinkage = shrinkage
+
+    def fit(self, X, fields):
+        X = np.asarray(X)
+        d = X.shape[1]
+        uniq = np.unique(fields)
+        Sw = np.zeros((d, d), dtype=np.float64)
+        # Accumulated field by field: materialising all residuals at once would
+        # cost another float64 copy of the training matrix.
+        for f in uniq:
+            m = fields == f
+            if m.sum() < 2:
+                continue
+            Xg = X[m].astype(np.float64)
+            Xg -= Xg.mean(0)
+            Sw += Xg.T @ Xg
+        dof = max(len(X) - len(uniq), 1)          # one mean lost per field
+        Sw /= dof
+
+        mu = np.trace(Sw) / d
+        Sw = (1 - self.shrinkage) * Sw + self.shrinkage * mu * np.eye(d)
+        w, V = np.linalg.eigh(Sw)
+        w = np.maximum(w, 1e-12 * w.max())
+        self.W_ = (V / np.sqrt(w)) @ V.T
+        self.n_fields_ = len(uniq)
+        return self
+
+    def transform(self, X):
+        return np.asarray(X, dtype=np.float64) @ self.W_
+
+
 class SkHead:
     """Adapter giving every sklearn estimator the same .fit/.scores surface.
 
@@ -193,19 +253,37 @@ class SkHead:
     when the training fold was missing a class. Without that padding, argmax
     over a short matrix silently returns the wrong label — very easy to get
     wrong here, where barley has 6 fields spread over 5 folds.
+
+    `whiten=True` prepends a WithinFieldWhitener, which needs `fields` at fit
+    time. Callers that cannot supply it get a plain unwhitened head and a flag:
+    see `degraded_`. Silently whitening against nothing would put a row in the
+    results table that looks like a measurement and is not.
     """
 
-    def __init__(self, n_cls, make, scale=False):
+    def __init__(self, n_cls, make, scale=False, whiten=False, shrinkage=0.1):
         self.n_cls, self.make, self.scale = n_cls, make, scale
+        self.whiten, self.shrinkage = whiten, shrinkage
 
-    def fit(self, X, y, groups=None):
+    def fit(self, X, y, groups=None, fields=None):
         from sklearn.preprocessing import StandardScaler
+
+        self.degraded_ = False
+        self.wh_ = None
+        if self.whiten:
+            if fields is None or len(np.unique(fields)) < 2:
+                self.degraded_ = True          # caller must not quote this row
+            else:
+                self.wh_ = WithinFieldWhitener(self.shrinkage).fit(X, fields)
+                X = self.wh_.transform(X)
+
         self.sc_ = StandardScaler().fit(X) if self.scale else None
         self.m_ = self.make()
         self.m_.fit(self.sc_.transform(X) if self.sc_ else X, y)
         return self
 
     def scores(self, X):
+        if self.wh_ is not None:
+            X = self.wh_.transform(X)
         Z = self.sc_.transform(X) if self.sc_ else X
         if hasattr(self.m_, "predict_proba"):
             S = self.m_.predict_proba(Z)
@@ -248,6 +326,26 @@ def build(name, n_cls, seed):
     if name == "logreg_scaled_C10":
         return SkHead(n_cls, lambda: LogisticRegression(
             max_iter=5000, class_weight="balanced", C=10.0), scale=True)
+    # Standardising equalises per-feature variance; whitening by the WITHIN
+    # FIELD covariance instead suppresses whatever varies inside a polygon,
+    # where the crop is constant. See WithinFieldWhitener. PIXEL UNIT ONLY --
+    # one row per field leaves no within-field residual to estimate.
+    if name == "logreg_wfwhiten":
+        return SkHead(n_cls, lambda: LogisticRegression(
+            max_iter=5000, class_weight="balanced", C=1.0),
+            scale=True, whiten=True)
+    if name == "logreg_wfwhiten_C10":
+        return SkHead(n_cls, lambda: LogisticRegression(
+            max_iter=5000, class_weight="balanced", C=10.0),
+            scale=True, whiten=True)
+    # The closed-form upper bound on linear re-shaping: LDA maximises exactly
+    # the ratio a contrastive objective descends towards. If this does not beat
+    # logreg_scaled, a linear SupCon projection will not either. Shrinkage is
+    # mandatory at 512 features and ~198 effective samples.
+    if name == "lda_shrinkage":
+        from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+        return SkHead(n_cls, lambda: LinearDiscriminantAnalysis(
+            solver="lsqr", shrinkage="auto"), scale=True)
     # Standardising fixes per-feature variance but leaves the CLIP cone's
     # anisotropy. Whitened PCA removes it outright, and also cuts 512 features
     # down to something ~198 effective samples can support.

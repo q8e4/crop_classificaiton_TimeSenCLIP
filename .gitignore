@@ -57,3 +57,6 @@ desktop.ini
 # Written by viz/serve.py from outputs/ — derived from unpublished field data
 viz/fields.json
 viz/monthly.txt
+
+# local Earth Engine config (project id, asset path)
+.env

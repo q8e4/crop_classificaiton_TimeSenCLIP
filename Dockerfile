@@ -46,7 +46,12 @@ RUN if [ "$WITH_CLIP" = "1" ]; then \
     fi
 
 COPY timesenclip/ ./timesenclip/
-COPY scripts/ ./scripts/
+# scripts/ was split into inference/ and experiments/ in commit 001c3e0
+# ("restructure"); this COPY still named the old path and broke the build.
+# Baking them in only matters when the image runs WITHOUT -v "$PWD:/work";
+# with the mount the working tree shadows these anyway.
+COPY inference/ ./inference/
+COPY experiments/ ./experiments/
 
 ENV PYTHONPATH=/work
 
