@@ -16,30 +16,32 @@ data/*
 !data/README.md
 
 # The published paper (14 MB) and the original survey .docx.
-reference/*
-!reference/README.md
+reference/
 
 # ─── Large derived and downloaded files, all regenerable ─────────────────────
 # TimeSenCLIP_1x1.ckpt, 32 MB — inference/download_weights.py
 checkpoints/*
 !checkpoints/README.md
 
-# CLIP text embeddings 1.9 MB, fitted probe 17 KB
+# Fitted heads (32 KB each) and the embedding cache
+# emb_allpx_s3.npy is 3.1 GB — 1,615,363 x 512 float32, ~9 min to regenerate
+# on the server, ~40 min on a laptop CPU.
 artifacts/*
 !artifacts/README.md
 
-# metrics, logs, predictions, embedding caches — 224 MB in this project
+# metrics, logs, predictions, embedding caches — 340 MB in this project
 outputs/*
 !outputs/README.md
 
-# CLIP ViT-B/32 backbone, 354 MB
-.clip_cache/
-
 # ─── Upstream clone ──────────────────────────────────────────────────────────
-# github.com/pallavijain-pj/TimeSenCLIP, vendored only so verify/ can diff
-# against it. Someone else's code and history — clone it yourself:
-#   git clone https://github.com/pallavijain-pj/TimeSenCLIP repo
+# github.com/pallavijain-pj/TimeSenCLIP. Someone else's code and history; the
+# bit-exactness proofs that diffed against it are no longer in this repository,
+# so this is only here to keep an old clone from being committed by accident.
 repo/
+
+# CLIP ViT-B/32 backbone, 354 MB. Zero-shot is gone, so nothing fetches this
+# any more; the rule stays so an existing cache is not committed.
+.clip_cache/
 
 # ─── Personal ────────────────────────────────────────────────────────────────
 my_notes.md

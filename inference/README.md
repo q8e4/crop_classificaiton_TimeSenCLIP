@@ -1,7 +1,7 @@
 # inference/ — path B, and nothing else
 
-Everything needed to classify Kazakh fields. Experiments, validation and the
-older path-A predictor live in `experiments/`.
+Everything needed to classify Kazakh fields. Experiments and validation live in
+`experiments/`.
 
 Run from the repository root.
 
@@ -17,11 +17,15 @@ Run from the repository root.
    mean of 512-d EMBEDDINGS                classify EVERY pixel
    → one classification per field          → mean of 4-d PROBABILITIES
                                            → argmax
-   experiments/kazakhstan/                 inference/predict.py
-     crop_predictor.py
+   removed from this repository            inference/predict.py
    54.2 macro-F1 (2 km CV)                 69.8 macro-F1 (2 km CV)
    no per-pixel prediction exists          per-pixel prediction is the point
 ```
+
+Path A lost by 15.6 points and its implementation (`crop_predictor.py`) is no
+longer here; it is in git history on the `census-pipeline` branch. The reason it
+loses is worth keeping in mind: `mean(model(x)) ≠ model(mean(x))`, and averaging
+before the encoder throws away the information the encoder would have used.
 
 The field's class is the argmax of the **mean probability vector**, not a
 majority vote, so a class can win on under half the pixels.
@@ -37,10 +41,11 @@ majority vote, so a class can win on under half the pixels.
 | `timesenclip/encoder.py` | the architecture and `load_encoder()` |
 | `timesenclip/preprocess.py` | `normalize()` — the only preprocessing step that runs on GEE-sourced pixels |
 | `timesenclip/__init__.py` | re-exports `load_encoder` |
-| `timesenclip/taxonomy.py` | pulled in transitively by `__init__.py`; **nothing in it is used here** |
+| `timesenclip/taxonomy.py` | pulled in transitively by `__init__.py`; **nothing in it is used here**, but deleting it breaks every import |
 
-Not needed: `timesenclip/datasets.py` (Sen4Map readers, Europe only) and
-`timesenclip/zeroshot.py` (the CLIP text head).
+`timesenclip/datasets.py` (Sen4Map readers, Europe only) and
+`timesenclip/zeroshot.py` (the CLIP text head) were removed with the rest of the
+zero-shot path.
 
 ### Weights and the fitted head
 
@@ -49,9 +54,8 @@ Not needed: `timesenclip/datasets.py` (Sen4Map readers, Europe only) and
 | `checkpoints/TimeSenCLIP_1x1.ckpt` | 32 MB |
 | `artifacts/kz_head.joblib` | 29 KB |
 
-`artifacts/text_classifiers.pt` (1.9 MB of CLIP text embeddings) is **not**
-used: the fitted head replaced the whole text path. No CLIP, no prompts, no
-network.
+The fitted head replaced the whole CLIP text path, so the text classifiers that
+used to live in `artifacts/` are gone too. No CLIP, no prompts, no network.
 
 ### This folder
 
@@ -62,9 +66,16 @@ network.
 | `prepare/shapefiles_to_points.py` | field shapefiles → WGS84 GeoJSON + CSV for Earth Engine |
 | `prepare/gee_export_timeseries.js` | **runs in the Earth Engine code editor.** Samples interior pixels, 30 m inside the boundary, same pixels across all 12 months |
 | `prepare/make_pixel_dataset.py` | the Earth Engine CSV → HDF5, one sample per pixel |
-| `prepare/make_dataset_from_csv.py` | any table of `(point, month, 10 bands)` → HDF5, for points that are not polygons |
-| `prepare/qc_timeseries.py` | check the series **before** inference: missing months, snow, out-of-range values |
 | `prepare/parse_field_labels.py` | survey `.docx` → labels, joined to polygons spatially. Only needed to `fit` |
+
+And the full pixel census, which samples **every** interior pixel instead of 500
+random ones:
+
+| file | role |
+|---|---|
+| `prepare/gee_export_allpixels.js` | **runs in the Earth Engine code editor.** Splits the census across `N_BATCHES` Drive tasks. Note the stride lattice is computed in EPSG:3857, so `STRIDE = 3` at 51°N gives 3 × 10 × cos(51°) = 18.9 m on the ground, not 30 m |
+| `prepare/gee_export_allpixels.py` | queues those tasks and polls them. Needs `earthengine-api`, not torch — see `Dockerfile.gee` |
+| `prepare/make_pixel_dataset_wide.py` | the wide census CSV → HDF5, streamed. Drops the all-null rows the stride lattice leaves behind — 12,922,904 of 14,538,267, 88.9 % — which would otherwise each become a pixel of 120 ones and outvote the real pixels in every field mean |
 
 **Minimum to predict on an existing HDF5: ~32 MB**, of which 99.9 % is the
 checkpoint.

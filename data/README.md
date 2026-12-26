@@ -8,13 +8,10 @@ runs on your own data instead.
 
 ```
 data/
-  raw/                        raw Sen4Map country files, as downloaded
-    Malta.h5                    354 MB
-    Luxembourg.h5               1.2 GB
   prepared/                   compact 1x1 HDF5, what the model reads
-    mt_lu_1x1.h5                365 KB  <- every Europe number comes from this
     kz2025_pixels.h5            1.8 MB  215 fields x 25 px
-    kz2025_pixels500.h5         35 MB   215 fields x 500 px
+    kz2025_pixels500.h5         35 MB   215 fields x 500 px   <- the reference run
+    kz2025_allpx_s3.h5         492 MB   1,615,363 px, the full census
   kz_fields.geojson           field polygons, WGS84
   kz_fields.csv               field_id, lon, lat, area_ha
   kz_fields.zip               the shapefile, for upload to Earth Engine
@@ -25,19 +22,32 @@ data/
 
 ## How to produce them
 
-Sen4Map (Europe) is a public download:
+Two chains, both starting from field polygons.
 
-```bash
-# https://datapub.fz-juelich.de/sen4map/
-python experiments/europe/prepare_sen4map.py \
-    --input data/raw/Malta.h5 data/raw/Luxembourg.h5 \
-    --output data/prepared/mt_lu_1x1.h5
+**500 pixels per field** — the reference run:
+
+```
+shapefiles
+  -> inference/prepare/shapefiles_to_points.py     WGS84 GeoJSON + CSV
+  -> Earth Engine: inference/prepare/gee_export_timeseries.js
+  -> inference/prepare/make_pixel_dataset.py       -> kz2025_pixels500.h5
 ```
 
-For your own fields, the chain is in the root README: shapefiles ->
-`inference/prepare/shapefiles_to_points.py` -> Earth Engine
-(`inference/prepare/gee_export_timeseries.js`) ->
-`inference/prepare/make_pixel_dataset.py`.
+**Every interior pixel** — the census:
 
-If your points are not polygons at all, `inference/prepare/make_dataset_from_csv.py`
-takes any table of `(point, month, 10 bands)`.
+```
+the same GeoJSON
+  -> Earth Engine: inference/prepare/gee_export_allpixels.js   (N_BATCHES tasks)
+     queued and polled by inference/prepare/gee_export_allpixels.py
+  -> inference/prepare/make_pixel_dataset_wide.py  -> kz2025_allpx_s3.h5
+```
+
+Labels for either come from `inference/prepare/parse_field_labels.py`, which
+reads the survey `.docx` and joins to polygons **spatially**, not by row order.
+
+### If you are short of disk
+
+`kz2025_allpx_s3.h5` is the expensive one: the source CSVs for it were
+14.5 million rows across eight Drive exports, and they have already been
+deleted. Regenerating it means re-running the Earth Engine export. Everything
+else here is cheap by comparison.

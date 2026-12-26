@@ -129,7 +129,7 @@ def normalize(
             (`CrossViewDataset.__getitem__`) and the upstream standalone
             `TimeSenCLIPPreprocessor` both clamp; upstream's evaluation dataset
             `Sen4MapDataset_wImages_alllabels` does not.  Keep True to match how
-            the checkpoint was trained.  See docs/UPSTREAM_BUGS.md #7.
+            the checkpoint was trained.  See git history for the upstream defect this works around.
     """
     idx = band_indices(channels)
     mean = np.asarray([SEN4MAP_SENTINEL_MEAN[i] for i in idx], dtype=np.float32)

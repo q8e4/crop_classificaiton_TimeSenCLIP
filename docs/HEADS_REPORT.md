@@ -1,5 +1,11 @@
 # Trainable heads on frozen TimeSenCLIP embeddings — run 3
 
+> **Note on paths.** This is a record of what was run at the time. Some scripts
+> it names — the zero-shot and Sen4Map/Europe paths, and the `verify/` proofs —
+> were removed when the repository was cut down to the pixel pipeline. They are
+> in git history on the `census-pipeline` branch. The numbers stand; the paths
+> describe the layout as it was.
+
 **Date:** 2026-10-30
 **Scripts:** `experiments/kazakhstan/train_heads.py`, `experiments/kazakhstan/final_metrics.py`
 **Raw numbers:** `outputs/final_metrics.json`, `outputs/final_metrics.log`,

@@ -76,7 +76,7 @@ def main() -> None:
         print("  sha256 ok" if h == CLIP_SHA else f"  WARNING: sha256 mismatch ({h})")
         print(f"\n  Point CLIP at it with:  export CLIP_CACHE={os.path.abspath(args.clip_dir)}")
 
-    print("\nNext:  python experiments/setup/smoke_test.py")
+    print("\nNext:  python inference/predict.py --help")
 
 
 if __name__ == "__main__":

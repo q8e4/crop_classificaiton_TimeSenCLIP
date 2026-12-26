@@ -1,21 +1,22 @@
-# ── Core inference (this is all you need if you ship artifacts/text_classifiers.pt)
+# ── Core: everything the 500-pixel pipeline needs
 torch>=2.2,<2.9
 numpy>=1.24,<3
 einops>=0.7
 h5py>=3.8
 pandas>=2.0
-scikit-learn>=1.3          # per-class precision/recall/F1 in the metrics report
-tqdm>=4.65
+scikit-learn>=1.3          # the linear head, and per-class P/R/F1 in the report
+scipy>=1.10                # eigh, for the within-field whitener in train_heads.py
+joblib>=1.3                # saving and loading the fitted head
 
-# ── Only needed to BUILD text classifiers (experiments/setup/build_text_classifier.py)
-#    Install with:  pip install -r requirements-clip.txt
-#    OpenAI CLIP is not on PyPI; the PyPI package named "clip" is unrelated.
+# ── Only needed to EXPORT pixels from Earth Engine
+#    (inference/prepare/gee_export_allpixels.py). The export runs server-side at
+#    Google, so this needs no torch; Dockerfile.gee builds a 2.6 GB-lighter
+#    image with just these.
 #
-#    torchvision>=0.17
-#    ftfy
-#    regex
-#    git+https://github.com/openai/CLIP.git
+#    earthengine-api
+#    python-dotenv
 
-# ── Only needed by examples/minimal_inference.py, which is a standalone
-#    copy-paste demo that downloads the checkpoint itself:
-#      pip install huggingface_hub
+# ── Only needed to run server/embedding_analysis.ipynb
+#
+#    matplotlib
+#    ipykernel

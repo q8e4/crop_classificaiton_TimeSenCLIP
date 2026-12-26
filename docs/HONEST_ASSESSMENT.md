@@ -1,5 +1,11 @@
 # Honest assessment — TimeSenCLIP for crop classification in northern Kazakhstan
 
+> **Note on paths.** This is a record of what was run at the time. Some scripts
+> it names — the zero-shot and Sen4Map/Europe paths, and the `verify/` proofs —
+> were removed when the repository was cut down to the pixel pipeline. They are
+> in git history on the `census-pipeline` branch. The numbers stand; the paths
+> describe the layout as it was.
+
 **Date:** 2026-11-03
 **Purpose:** what was done and why, what the results are, which claims I will
 stand behind, and which ones I am obliged to tell you are weaker than they have

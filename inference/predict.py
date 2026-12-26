@@ -15,7 +15,7 @@
         --per-pixel outputs/predictions_pixels.csv
 
 What distinguishes path B from averaging embeddings first (the older
-crop_predictor.py, kept in experiments/kazakhstan/):
+crop_predictor.py, no longer in this repository -- see git history):
 
     path A   mean of 512-d EMBEDDINGS  -> one classification per field
     path B   classify EVERY pixel      -> mean of 4-d PROBABILITIES -> argmax
@@ -89,7 +89,8 @@ def embed_pixels(pixels_h5: str, checkpoint: str, device: str = "cpu",
 
     At other batch sizes the embeddings drift by up to 5.5e-07: float32 GEMM
     reduces in an order that depends on the batch shape. Verified in
-    experiments/verify/encoder_stream_invariance.py, which also confirms that
+    experiments/verify/encoder_stream_invariance.py (removed in the cleanup;
+    it is on the census-pipeline branch), which also confirmed that
     every per-pixel and per-field argmax is unchanged. Treat 2048 as the
     reproducible setting and anything else as equivalent-but-not-identical.
 

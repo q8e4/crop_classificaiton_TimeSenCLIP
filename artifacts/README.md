@@ -4,9 +4,13 @@ Gitignored build products.
 
 | file | what | how to rebuild |
 |---|---|---|
-| `text_classifiers.pt` | CLIP text embeddings for every taxonomy x prompt bank, 1.9 MB | `python experiments/setup/build_text_classifier.py` |
-| `kz_probe.joblib` | the fitted linear probe, 17 KB | `python experiments/kazakhstan/crop_predictor.py fit ...` |
+| `kz_head.joblib` | the fitted head for the 500-pixel run, 32 KB | `python experiments/kazakhstan/train_heads.py` |
+| `kz_head_allpx.joblib` | the same for the pixel census, 32 KB | as above, against the census HDF5 |
+| `emb_allpx_s3.npy` | embedding cache for the census, **3.1 GB** — 1,615,363 × 512 float32 | `python inference/predict.py --cache artifacts/emb_allpx_s3.npy` — about 9 min on the server, 40 min on a laptop CPU |
 
-`text_classifiers.pt` is what lets inference run without CLIP installed at all:
-build it once on a machine that has CLIP, copy the file, and the inference host
-needs only torch, numpy, einops, h5py, pandas and scikit-learn.
+The head itself is 2,052 numbers: `(512 + 1) × 4`. A `StandardScaler` followed by
+`LogisticRegression(C=1, class_weight="balanced")` on top of the frozen encoder.
+That is the entire trained part of this project.
+
+`emb_allpx_s3.npy` is the only expensive one, and it is still cheap compared to
+re-running the Earth Engine export. Delete it freely if you need the disk.

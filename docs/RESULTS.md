@@ -1,5 +1,11 @@
 # Validation
 
+> **Note on paths.** This is a record of what was run at the time. Some scripts
+> it names — the zero-shot and Sen4Map/Europe paths, and the `verify/` proofs —
+> were removed when the repository was cut down to the pixel pipeline. They are
+> in git history on the `census-pipeline` branch. The numbers stand; the paths
+> describe the layout as it was.
+
 Everything here was produced on this machine (CPU only, inside the Docker image)
 and can be reproduced with the commands shown.
 
