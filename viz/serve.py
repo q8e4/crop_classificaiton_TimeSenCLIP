@@ -9,7 +9,7 @@ script puts the two files it wants beside it and serves them over HTTP.
     python viz/serve.py --port 8080
     python viz/serve.py --no-serve      # just write the files
 
-Inputs, produced by scripts/kazakhstan/export_viz.py:
+Inputs, produced by experiments/kazakhstan/export_viz.py:
 
     outputs/viz_data.json      ->  viz/fields.json     (classes, metrics, fields)
     outputs/viz_monthly.bin    ->  viz/monthly.txt     (base64; 12 months of RGB)
@@ -41,7 +41,7 @@ def need(path: str, how: str) -> str:
 
 
 def build() -> None:
-    export = ("python scripts/kazakhstan/export_viz.py "
+    export = ("python experiments/kazakhstan/export_viz.py "
               "--pixels data/prepared/kz2025_pixels500.h5 "
               "--cache outputs/emb500.npy")
 

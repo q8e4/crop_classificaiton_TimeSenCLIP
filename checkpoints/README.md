@@ -3,7 +3,7 @@
 Gitignored: 32 MB of published weights, fetched rather than committed.
 
 ```bash
-python scripts/setup/download_weights.py
+python inference/download_weights.py
 # -> checkpoints/TimeSenCLIP_1x1.ckpt   32,708,583 bytes
 ```
 

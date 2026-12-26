@@ -20,7 +20,7 @@ reference/*
 !reference/README.md
 
 # ─── Large derived and downloaded files, all regenerable ─────────────────────
-# TimeSenCLIP_1x1.ckpt, 32 MB — scripts/setup/download_weights.py
+# TimeSenCLIP_1x1.ckpt, 32 MB — inference/download_weights.py
 checkpoints/*
 !checkpoints/README.md
 

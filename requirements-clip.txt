@@ -1,4 +1,4 @@
-# Extra dependencies for scripts/build_text_classifier.py only.
+# Extra dependencies for experiments/setup/build_text_classifier.py only.
 # Run this once, then copy artifacts/text_classifiers.pt to your inference host.
 -r requirements.txt
 torchvision>=0.17

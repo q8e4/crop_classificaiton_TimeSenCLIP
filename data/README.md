@@ -29,15 +29,15 @@ Sen4Map (Europe) is a public download:
 
 ```bash
 # https://datapub.fz-juelich.de/sen4map/
-python scripts/data/prepare_sen4map.py \
+python experiments/europe/prepare_sen4map.py \
     --input data/raw/Malta.h5 data/raw/Luxembourg.h5 \
     --output data/prepared/mt_lu_1x1.h5
 ```
 
 For your own fields, the chain is in the root README: shapefiles ->
-`scripts/data/shapefiles_to_points.py` -> Earth Engine
-(`scripts/data/gee_export_timeseries.js`) ->
-`scripts/data/make_pixel_dataset.py`.
+`inference/prepare/shapefiles_to_points.py` -> Earth Engine
+(`inference/prepare/gee_export_timeseries.js`) ->
+`inference/prepare/make_pixel_dataset.py`.
 
-If your points are not polygons at all, `scripts/data/make_dataset_from_csv.py`
+If your points are not polygons at all, `inference/prepare/make_dataset_from_csv.py`
 takes any table of `(point, month, 10 bands)`.

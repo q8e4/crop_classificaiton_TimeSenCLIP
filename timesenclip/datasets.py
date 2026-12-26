@@ -10,7 +10,7 @@ RAW Sen4Map (what https://datapub.fz-juelich.de/sen4map/ serves)
         attrs:  Image_ID (T_acq product ids), Coordinates [lon, lat],
                 lc1, lu1, nuts0, lc1_label, ... (full LUCAS survey record)
 
-COMPACT 1x1 (what `scripts/prepare_sen4map.py` writes, and what the model wants)
+COMPACT 1x1 (what `experiments/europe/prepare_sen4map.py` writes, and what the model wants)
 --------------------------------------------------------------------------------
     /<Lucas_Point_xxxxxxxx>            HDF5 *group*
         image                          (12, 10, S, S) float32 raw composites
@@ -70,7 +70,7 @@ class Sen4Map1x1Dataset(Dataset):
     """Reads the compact preprocessed layout: one `image` array per point.
 
     Args:
-        h5_path: compact HDF5 written by `scripts/prepare_sen4map.py`.
+        h5_path: compact HDF5 written by `experiments/europe/prepare_sen4map.py`.
         channels: band subset/order; must match how the model was built.
         crop_size: centre-crop applied on top of what is stored.
         time_frames: 12 (as stored), or 1 / 4 for temporal-ablation modes.
@@ -229,7 +229,7 @@ class Sen4MapRawDataset(Dataset):
 
     Convenient for a single country file, but it re-does the monthly compositing
     on every epoch and reads a full (T_acq, 64, 64, 11) record per sample.  For
-    anything repeated, run `scripts/prepare_sen4map.py` once instead.
+    anything repeated, run `experiments/europe/prepare_sen4map.py` once instead.
 
     Labels are derived from the LUCAS `lc1` / `lu1` / `nuts0` attributes, so LC,
     LU and crop are available without a CSV.  Bioregion and EUNIS are NOT in the

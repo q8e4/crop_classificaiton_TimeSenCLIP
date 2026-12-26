@@ -27,7 +27,7 @@ published. `--port 8080` moves the port; `--no-serve` only writes the files.
 If `outputs/` is empty, produce the export first:
 
 ```bash
-python scripts/kazakhstan/export_viz.py \
+python experiments/kazakhstan/export_viz.py \
     --pixels data/prepared/kz2025_pixels500.h5 \
     --cache outputs/emb500.npy
 ```
