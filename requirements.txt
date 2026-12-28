@@ -1,12 +1,30 @@
 # ── Core: everything the 500-pixel pipeline needs
-torch>=2.2,<2.9
-numpy>=1.24,<3
-einops>=0.7
-h5py>=3.8
-pandas>=2.0
-scikit-learn>=1.3          # the linear head, and per-class P/R/F1 in the report
-scipy>=1.10                # eigh, for the within-field whitener in train_heads.py
-joblib>=1.3                # saving and loading the fitted head
+#
+# PINNED, AND THE PIN IS LOAD-BEARING. These were ranges until 2026-12-27.
+# Measured that day: identical code, identical data, identical seeds, only the
+# library stack differing, moved `logreg_scaled` from 69.18 +-3.57 (numpy
+# 1.26.4 / scikit-learn 1.5.2 / torch 2.5.1) to 76.69 +-1.34 (the versions
+# below). 7.5 points, and the seed-to-seed sigma fell by 2.7x.
+#
+# The cause is scikit-learn's StratifiedGroupKFold, which we rely on for the
+# spatially-grouped protocol. At 1.5.2, seed 0 put barley in only three of the
+# five test folds -- [1, 0, 3, 0, 2] over six fields -- and fold sizes ranged
+# 28 to 53. At 1.9.1 the same call gives [1, 1, 2, 1, 1] and sizes 39 to 41.
+# Both effects follow: sigma was inflated because the result depended on where
+# barley landed, and the level was depressed because folds that hold most of
+# the barley starve the others' training sets.
+#
+# So the newer stack is the trustworthy one, and the figures in docs/ that
+# predate it are pessimistic. Do not widen these back into ranges without
+# re-measuring: a range here silently changes the reported accuracy.
+torch==2.8.0
+numpy==2.4.6
+einops==0.8.2
+h5py==3.16.0
+pandas==3.1.2
+scikit-learn==1.9.1        # the linear head, the folds, per-class P/R/F1
+scipy==1.17.1              # eigh, for the within-field whitener in train_heads.py
+joblib==1.6.0              # saving and loading the fitted head
 
 # ── Only needed to EXPORT pixels from Earth Engine
 #    (inference/prepare/gee_export_allpixels.py). The export runs server-side at

@@ -29,8 +29,16 @@ WORKDIR /work
 COPY requirements.txt ./
 
 # torch comes with the CUDA base image; TORCH_INDEX only matters for CPU builds.
+#
+# This pin must stay EQUAL to requirements.txt's torch pin, and torchvision
+# has to stay out. If this line resolves to any other version, the next pip
+# "fixes" the mismatch by fetching the pinned torch from PyPI -- the default
+# CUDA wheel, ~2.5 GB, on a build whose whole point was to avoid it. That is
+# why it is a bare `==` and not a range: a range here resolves to the newest
+# matching wheel, which drifts away from the pin as soon as one is released.
+# No code here imports torchvision (only the upstream clone under repo/ does).
 RUN if [ -n "$TORCH_INDEX" ]; then \
-        pip install --no-cache-dir torch torchvision --index-url "$TORCH_INDEX"; \
+        pip install --no-cache-dir "torch==2.8.0" --index-url "$TORCH_INDEX"; \
     fi \
  && pip install --no-cache-dir -r requirements.txt
 

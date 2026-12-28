@@ -238,12 +238,22 @@ class WithinFieldWhitener:
         Sw = (1 - self.shrinkage) * Sw + self.shrinkage * mu * np.eye(d)
         w, V = np.linalg.eigh(Sw)
         w = np.maximum(w, 1e-12 * w.max())
-        self.W_ = (V / np.sqrt(w)) @ V.T
+        # Accumulated and decomposed in float64 -- 512x512 is cheap and the
+        # inverse square root is where precision actually matters -- then kept
+        # in float32 for the product below.
+        self.W_ = ((V / np.sqrt(w)) @ V.T).astype(np.float32)
         self.n_fields_ = len(uniq)
         return self
 
     def transform(self, X):
-        return np.asarray(X, dtype=np.float64) @ self.W_
+        # float32 deliberately. This product is (n_pixels, 512) @ (512, 512)
+        # with n_pixels ~ 79,000 on the 500-px dataset; in float64 the cast
+        # copy plus the result is ~650 MB, and loky gives every fold its own
+        # process. Four workers over 3.78 GB of container memory got SIGKILLed
+        # by the OOM killer, which joblib reports as TerminatedWorkerError.
+        # The whitened features feed StandardScaler and lbfgs, neither of
+        # which needs the extra digits.
+        return np.asarray(X, dtype=np.float32) @ self.W_
 
 
 class SkHead:
@@ -255,9 +265,18 @@ class SkHead:
     wrong here, where barley has 6 fields spread over 5 folds.
 
     `whiten=True` prepends a WithinFieldWhitener, which needs `fields` at fit
-    time. Callers that cannot supply it get a plain unwhitened head and a flag:
-    see `degraded_`. Silently whitening against nothing would put a row in the
-    results table that looks like a measurement and is not.
+    time, and needs at least one field contributing two or more rows -- a
+    residual cannot be formed from a single pixel. Both conditions are now
+    CHECKED AND RAISE.
+
+    They used to set a `degraded_` flag and carry on with a plain unwhitened
+    head. Nothing ever read that flag, and no caller ever passed `fields`, so
+    every whitened head was silently a duplicate of logreg_scaled: exactly the
+    "row that looks like a measurement and is not" this docstring warned
+    about. The second condition was not checked at all, and at field unit --
+    one row per field -- it fires: every group is a singleton, Sw comes out
+    all zeros, and its inverse square root is a matrix of infinities that
+    reaches the classifier as NaN scores.
     """
 
     def __init__(self, n_cls, make, scale=False, whiten=False, shrinkage=0.1):
@@ -267,14 +286,20 @@ class SkHead:
     def fit(self, X, y, groups=None, fields=None):
         from sklearn.preprocessing import StandardScaler
 
-        self.degraded_ = False
         self.wh_ = None
         if self.whiten:
-            if fields is None or len(np.unique(fields)) < 2:
-                self.degraded_ = True          # caller must not quote this row
-            else:
-                self.wh_ = WithinFieldWhitener(self.shrinkage).fit(X, fields)
-                X = self.wh_.transform(X)
+            if fields is None:
+                raise ValueError(
+                    "whiten=True needs fields= at fit time; this head is "
+                    "pixel-unit only (see PIXEL_ONLY)")
+            fields = np.asarray(fields)
+            _, counts = np.unique(fields, return_counts=True)
+            if not (counts >= 2).any():
+                raise ValueError(
+                    f"whiten=True needs a field with >=2 rows to form a "
+                    f"residual; got {len(counts)} fields, all singletons")
+            self.wh_ = WithinFieldWhitener(self.shrinkage).fit(X, fields)
+            X = self.wh_.transform(X)
 
         self.sc_ = StandardScaler().fit(X) if self.scale else None
         self.m_ = self.make()
@@ -388,6 +413,12 @@ def build(name, n_cls, seed):
 
 
 HEAVY = {"rf", "hgb"}
+# Heads that exist only at pixel unit. The within-field whitener estimates a
+# residual from several pixels of one polygon; field unit hands it one row per
+# field and there is nothing to estimate. SkHead.fit raises rather than
+# quietly returning an unwhitened head, so these must be filtered out of every
+# field-unit loop.
+PIXEL_ONLY = {"logreg_wfwhiten", "logreg_wfwhiten_C10"}
 ZOO = [
     # unscaled linear — the deployed probe's configuration
     "logreg", "logreg_C0.1", "logreg_C10",
@@ -395,6 +426,11 @@ ZOO = [
     "logreg_scaled_C0.1", "logreg_scaled", "logreg_scaled_C10", "linsvc",
     # whitened, dimension-reduced linear
     "logreg_pca32", "logreg_pca64", "logreg_pca128",
+    # re-shaped metric: within-field whitening, and LDA as its closed-form
+    # limit. The direct test of whether fixing the metric beats fitting a
+    # direction in the raw space -- and the cheap upper bound on what a linear
+    # contrastive projection could reach.
+    "logreg_wfwhiten", "logreg_wfwhiten_C10", "lda_shrinkage",
     # nonlinear
     "knn15", "rf", "hgb",
     "mlp_64", "mlp_256", "mlp_256_64", "mlp_256_wd", "mlp_256_unscaled",
@@ -443,7 +479,11 @@ def _fit_fold(name, n_cls, seed, unit, X_pix, X_fld, y, pix_rows, g, tr, te):
         rtr = np.concatenate([pix_rows[i] for i in tr])
         ytr = np.concatenate([np.full(len(pix_rows[i]), y[i]) for i in tr])
         gtr = np.concatenate([np.full(len(pix_rows[i]), g[i]) for i in tr])
-        h.fit(X_pix[rtr], ytr, groups=gtr)
+        # Field membership of each training pixel. Not a label: the whitener
+        # only needs to know which pixels came from one polygon, so fitting it
+        # leaks nothing about the crop.
+        ftr = np.concatenate([np.full(len(pix_rows[i]), i) for i in tr])
+        h.fit(X_pix[rtr], ytr, groups=gtr, fields=ftr)
         rte = np.concatenate([pix_rows[i] for i in te])
         return rte, h.scores(X_pix[rte])
     h.fit(X_fld[tr], y[tr], groups=g[tr])
@@ -536,13 +576,20 @@ def run_cv(name, X_pix, X_fld, y, pix_rows, groups, n_cls, seeds,
             res["mean"].append(macro_f1(y, pf, n_cls))
             last["mean"] = pf
 
+    # Per-seed scores, not just mean and sd. Heads are compared on the *same*
+    # seeds and the same folds, so the comparison is paired -- but a paired
+    # test needs the individual draws, and keeping only (mean, sd) throws them
+    # away. With sd ~1.4 and differences of ~0.8 between heads, the marginal
+    # comparison cannot resolve what the paired one can. Costs two lists.
     out = {"model": name, "unit": unit, "protocol": protocol,
-           "n_seeds": len(seeds)}
+           "n_seeds": len(seeds), "seeds": [int(v) for v in seeds]}
     for a in aggs:
         if res[a]:
             out[f"field_{a}"] = [float(np.mean(res[a])), float(np.std(res[a]))]
+            out[f"field_{a}_per_seed"] = [float(v) for v in res[a]]
     if res_pix:
         out["pixel"] = [float(np.mean(res_pix)), float(np.std(res_pix))]
+        out["pixel_per_seed"] = [float(v) for v in res_pix]
     if "mean" in last:
         p = last["mean"]
         out["acc"] = float(100.0 * (p == y).mean())
@@ -561,7 +608,8 @@ def fit_eval(name, unit, X_pix, X_fld, y, pix_rows, groups, n_cls,
         rtr = np.concatenate([pix_rows[i] for i in tr])
         ytr = np.concatenate([np.full(len(pix_rows[i]), y[i]) for i in tr])
         gtr = np.concatenate([np.full(len(pix_rows[i]), groups[i]) for i in tr])
-        h.fit(X_pix[rtr], ytr, groups=gtr)
+        ftr = np.concatenate([np.full(len(pix_rows[i]), i) for i in tr])
+        h.fit(X_pix[rtr], ytr, groups=gtr, fields=ftr)
         rte = np.concatenate([pix_rows[i] for i in te])
         S = np.zeros((len(X_pix), n_cls))
         S[rte] = h.scores(X_pix[rte])
@@ -753,6 +801,8 @@ def main() -> None:
     zoo = []
     for unit in ("pixel", "field"):
         for m in ZOO:
+            if unit == "field" and m in PIXEL_ONLY:
+                continue           # no within-field residual at one row/field
             s = seeds[:5] if m in HEAVY else seeds
             r = go(name=m, seeds=s, unit=unit, protocol="spatial",
                    aggs=("mean",) if unit == "field" else ("mean",))
@@ -846,7 +896,8 @@ def main() -> None:
     # ── 7. nested head selection — the honest headline ───────────────────────
     print("\n=== 7. nested selection: pick the head on one zone, score on the "
           "other (>=61.7 km) ===")
-    cands = [(m, u) for u in ("pixel", "field") for m in ZOO if m not in HEAVY]
+    cands = [(m, u) for u in ("pixel", "field") for m in ZOO
+             if m not in HEAVY and not (u == "field" and m in PIXEL_ONLY)]
     res["nested"] = nested_select(cands, X_pix, X_fld, y, pix_rows, groups,
                                   zone, n_cls, seeds[:3])
 
