@@ -26,15 +26,19 @@ scikit-learn==1.9.1        # the linear head, the folds, per-class P/R/F1
 scipy==1.17.1              # eigh, for the within-field whitener in train_heads.py
 joblib==1.6.0              # saving and loading the fitted head
 
-# ── Only needed to EXPORT pixels from Earth Engine
-#    (inference/prepare/gee_export_allpixels.py). The export runs server-side at
-#    Google, so this needs no torch; Dockerfile.gee builds a 2.6 GB-lighter
-#    image with just these.
+# ── Earth Engine export, and the notebook
 #
-#    earthengine-api
-#    python-dotenv
-
-# ── Only needed to run server/embedding_analysis.ipynb
+# These were a second image (Dockerfile.gee) and a "install it yourself" note
+# until 2026-12-28. They are here now because one image that runs everything
+# beats three images that each run part of it: the separate GEE image cost
+# 619 MB standing on disk, while these four packages add ~90 MB to the one
+# image that already exists.
 #
-#    matplotlib
-#    ipykernel
+# Unlike the block above, these pins are NOT load-bearing for any reported
+# number -- nothing here touches the encoder, the folds or the head. They are
+# pinned anyway so that `docker build` is reproducible rather than
+# whatever-resolved-today.
+earthengine-api==1.7.57    # queues and polls the export; the work runs at Google
+python-dotenv==1.2.4       # reads .env for the GEE project id
+matplotlib==3.11.2         # server/embedding_analysis.ipynb
+ipykernel==7.4.0           # ditto, to run it headless or attach a kernel

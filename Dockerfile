@@ -1,16 +1,29 @@
-# TimeSenCLIP inference image.
+# The one image. Everything in this repository runs inside it: the encoder, the
+# heads, the metrics, the Earth Engine export and the analysis notebook.
 #
-# GPU build (RTX 3090 / sm_86 and anything newer):
+# There used to be three (timesenclip, tsclip-cpu, tsclip-gee, 5.2 GB between
+# them) and each had to be remembered separately. One image with pinned
+# dependencies is the whole point: a number produced here can be reproduced
+# here, and `pip list` is not a variable.
+#
+# Build, laptop (CPU). The model is 8M parameters; this is genuinely fast
+# enough, and a GPU does nothing at all for the sklearn head:
+#
+#   docker build -t timesenclip \
+#       --build-arg BASE=python:3.11-slim \
+#       --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cpu .
+#
+# Build, server (RTX 3090 / sm_86 and newer) -- same file, same pins, CUDA base:
+#
 #   docker build -t timesenclip .
-#   docker run --rm --gpus all -v "$PWD:/work" -w /work timesenclip \
-#       python inference/predict.py --help
 #
-# CPU-only build (the model is 8M params -- this is genuinely fast enough):
-#   docker build -t timesenclip --build-arg BASE=python:3.11-slim \
-#                               --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cpu .
+# Then use ./run.sh rather than typing docker run by hand. It fixes the mount,
+# the working directory, HEAD_JOBS, --gpus, the Earth Engine credential mount,
+# and the MSYS_NO_PATHCONV trap that otherwise turns -w /work into
+# "C:/Program Files/Git/work" under Git Bash:
 #
-# A GPU helps the ENCODER and does nothing at all for the sklearn head, whose
-# constraint is RAM, not compute.
+#   ./run.sh python experiments/kazakhstan/final_metrics.py --seeds 10
+#   ./run.sh stack          # what versions is this image actually running
 
 ARG BASE=pytorch/pytorch:2.5.1-cuda12.1-cudnn9-runtime
 FROM ${BASE}
@@ -41,6 +54,14 @@ RUN if [ -n "$TORCH_INDEX" ]; then \
         pip install --no-cache-dir "torch==2.8.0" --index-url "$TORCH_INDEX"; \
     fi \
  && pip install --no-cache-dir -r requirements.txt
+
+# What this image actually resolved to, baked in at build time. Every result
+# file records the same fields, so a number can always be matched back to the
+# stack that produced it -- the thing that cost a day of archaeology when the
+# December figures turned out to be 7.5 points pessimistic for no reason
+# visible in the code.
+COPY stack.py ./
+RUN mkdir -p /opt && python stack.py > /opt/stack.txt && cat /opt/stack.txt
 
 # No CLIP here any more. It was needed only to build the text classifiers for
 # zero-shot, which this repository no longer contains -- zero-shot scored at or

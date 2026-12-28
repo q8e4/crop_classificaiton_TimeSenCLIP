@@ -364,7 +364,7 @@ dominant factor.
 > central claim reproduces" rests on them. Re-running costs one `sweep.py`
 > invocation per setting and no new data, since `temporal_reduce()` only
 > re-medians arrays that already exist. Listed in
-> `HONEST_ASSESSMENT.md` §6.2.
+> `_attic/docs/HONEST_ASSESSMENT.md` §6.2.
 
 ---
 
@@ -430,3 +430,198 @@ The bottleneck is entirely data preparation (~7 points/s here, limited by the
 Docker bind mount), not the model. On the server, run
 `prepare_sen4map.py --workers N` once; inference afterwards is seconds.
 A GPU is not required.
+
+---
+
+## 9. The Kazakhstan heads — what was trained, and what it scored
+
+### Where models come from
+
+All **21** scored heads are defined in one place, `train_heads.build()`, and
+`ZOO` lists exactly those 21. Everything else calls into it:
+
+| caller | what it trains |
+|---|---|
+| `train_heads.py` | the zoo, all 21, plus the permutation and nested sections |
+| `final_metrics.py` | 7 of them (`CAND`), through `run_cv` → `build` |
+| `export_viz.py` | one, through `build` — per fold for the page, then on all fields |
+| `embedding_analysis.ipynb` | PCA and LDA for geometry plots, not scored classifiers |
+
+The exception is **`inference/predict.py`**, which carries its own `PixelHead`
+class instead of importing `build()`. At `C=1` the two are
+configuration-identical — `StandardScaler`, `max_iter=5000`,
+`class_weight="balanced"`, the same absent-class padding — so the deployed head
+is the measured head today. Nothing enforces that, and no test would catch a
+drift.
+
+### Protocol behind every figure below
+
+Fields are grouped by single-linkage haversine clustering at 2 km, giving **67
+clusters** over 198 labelled fields (wheat 161, flax 17, fallow land 14, barley
+6; classes under 5 fields dropped). `StratifiedGroupKFold(5, shuffle=True)` over
+those clusters, **pooled** out-of-fold, one model per fold. A field's prediction
+is the mean of its pixels' probability vectors, then `argmax`. Repeated over
+seeds; the spread quoted is the seed-to-seed sd.
+
+### Every head, and where its number comes from
+
+| head | macro-F1 | seeds | px/field | source |
+|---|---:|---:|---:|---|
+| `logreg_scaled_C10` | **77.94 ±1.44** | 10 | 25 | `outputs/probe25_10seed.json` |
+| `logreg_scaled_C10` | 77.11 ±1.62 | 10 | 500 | `outputs/heads500_10seed.json` |
+| `logreg_scaled` | 76.69 ±1.34 | 10 | 25 | `outputs/probe25_10seed.json` |
+| `logreg_scaled` | 76.27 ±1.32 | 10 | 500 | `outputs/heads500_10seed.json` |
+| `logreg_wfwhiten` | 75.58 ±1.44 | 10 | 500 | `outputs/heads500_10seed.json` |
+| `lda_shrinkage` | 70.26 ±0.64 | 10 | 500 | `outputs/heads500_10seed.json` |
+| `logreg` / pixel | 65.45 ±1.73 | 10 | 25 | `outputs/probe25_10seed.json` |
+| `logreg` / field | 54.57 ±0.90 | 10 | 25 | `outputs/probe25_10seed.json` |
+| `linsvc` | 68.3 ±3.1 | ? | ? | **old stack**, `_attic/docs/` only |
+| `logreg_pca128` | 69.2 ±3.9 | ? | ? | **old stack**, `_attic/docs/` only |
+| `mlp_256` | 64.8 ±1.7 | ? | ? | **old stack**, `_attic/docs/` only |
+| `hgb` | 64.5 ±2.3 | ? | ? | **old stack**, `_attic/docs/` only |
+| `rf` | 51.6 ±1.6 | ? | ? | **old stack**, `_attic/docs/` only |
+| `knn15` | 48.8 ±1.8 | ? | ? | **old stack**, `_attic/docs/` only |
+| `logreg_C0.1`, `logreg_C10`, `logreg_scaled_C0.1`, `logreg_pca32`, `logreg_pca64`, `logreg_wfwhiten_C10` | named in old docs, no figure traceable to a file | | | |
+| `mlp_256_64`, `mlp_256_wd`, `mlp_256_unscaled` | **never reported anywhere** | | | |
+
+Six heads have numbers only from the old stack, which is measured below to be
+6–7.5 points pessimistic. Three have never been reported at all despite sitting
+in `ZOO`. Both facts are listed rather than papered over: a table of 21 heads
+where 9 rows are unverifiable is the honest state of this comparison.
+
+### The library stack is worth 7.5 points
+
+Identical code, identical data, identical seeds, 25 px/field, 10 seeds. Only
+the installed versions differ:
+
+| head | old stack | pinned stack | Δ |
+|---|---:|---:|---:|
+| `logreg` / field | 54.15 ±0.92 | 54.57 ±0.90 | +0.4 |
+| `logreg` / pixel | 61.68 ±1.84 | 65.45 ±1.73 | +3.8 |
+| `logreg_scaled` | 69.18 ±3.57 | 76.69 ±1.34 | **+7.5** |
+| `logreg_scaled_C10` | 71.82 ±3.60 | 77.94 ±1.44 | +6.1 |
+
+Old = numpy 1.26.4 / scikit-learn 1.5.2 / torch 2.5.1
+(`outputs/probe25_10seed_oldimg.json`). Pinned = the versions in
+`requirements.txt` (`outputs/probe25_10seed.json`).
+
+Attribution was checked, not assumed: the CV inputs were hashed in both stacks
+— field order, `y`, `groups`, `pix_rows` — and come out identical
+(`3d91f3ead3c01d97`, `f3a3836da76ffaa2`, `fae5c9ca17e78001`,
+`227033c20f838d11`), 67 clusters and 99,000 pixels both. The only thing that
+differs is what `StratifiedGroupKFold` returns. At 1.5.2, seed 0 put barley in
+three of five test folds — `[1, 0, 3, 0, 2]` over six fields — with fold sizes
+28 to 53 and one fold holding no fallow at all. At 1.9.1 the same call gives
+`[1, 1, 2, 1, 1]` and sizes 39 to 41. Both effects follow: the sd was inflated
+because the result depended on where barley landed, and the level was depressed
+because folds holding most of the barley starve the others' training sets.
+
+What was *not* verified: that this is an upstream bug fix. The splitter's
+behaviour was measured; the changelog was not read. Every figure marked "old
+stack" above should be assumed low by several points, not corrected by this
+table.
+
+### Things more pixels, more capacity and a better metric do not buy
+
+- **Pixels.** 25 px/field scores 76.69 ±1.34, 500 px/field 76.27 ±1.32 — the
+  500-px side *lower*, by under half a sigma. `F(k) = 74.39 − 16.97/√k`
+  plateaus near k = 100; both runs are past it. The census at ~7,500 px/field
+  predicted 74.2 against 73.6, which is why its single-run 77.4 is not treated
+  as an improvement.
+- **Capacity.** The linear head beats `mlp_256` by 6 points at 1/65 the
+  parameters, and both tree heads land below `knn15`. Old stack, so the margin
+  is understated, not overstated.
+- **The metric.** Whitening by within-field covariance — suppressing directions
+  along which one polygon's pixels disagree, where the crop is constant by
+  construction — costs 0.7, inside noise. `lda_shrinkage`, the closed form of
+  the same Fisher ratio a supervised contrastive loss descends toward, costs
+  **6.0 at sd 0.64**, about four sigma. Since LDA upper-bounds any *linear*
+  contrastive projection, a linear SupCon stage is not worth building. The
+  mechanism shows in barley: its recall halves, 2 of 6 to 1 of 6, because LDA
+  spends one of three available directions separating classes by variance and
+  barley does not separate from wheat that way — centroid cosine 0.985.
+
+### Label-permutation control
+
+Crop labels are shuffled among fields *within* a zone (north 124 fields, south
+74) and the whole pipeline is refit unchanged. This answers a different question
+from any head comparison: a leak anywhere in the shared code path — a test
+field's label reaching a training fold, a scaler fitted over all rows, an
+aggregation that peeks — would lift every number together and stay invisible in
+any head-to-head. The within-zone shuffle is the conservative choice: it keeps
+whatever a classifier could earn from geography and removes only the crop
+identity of the individual field.
+
+`logreg_scaled_C10`, 500 px/field, 10 draws, each with a fresh shuffle and its
+own fold split. Written down in the code **before** the run: a field's label is
+now independent of its pixels, so the best available strategy is the majority
+class, and the permuted score should land at the always-wheat baseline of 22.4.
+
+```
+draw   0  1  2  3  4  5  6  7  8  9
+      32 22 23 22 26 29 21 27 29 21      permuted macro-F1
+
+permuted   25.3 +-3.8   (min 21.0, max 32.1)
+baseline   22.4         (always answer "wheat")
+real       77.2
+```
+
+**Passed.** The real score is 51.9 points above the permuted mean and 45.1
+above the *highest* of ten draws, so it falls outside the null distribution
+entirely — with ten draws that is p <= 1/11 ~ 0.09, and a 45-point margin is
+not a borderline case. The pipeline earns nothing without a real label, which
+is the only thing this test was built to establish.
+
+Read the maximum, not the mean. A leak would show up as occasional high draws —
+whichever shuffle happened to line up with whatever the leak exposes — and
+averaging would hide exactly that. The highest draw is 32.1, which is 9.7 above
+the majority baseline and 45 below the real score.
+
+The permuted scores sitting a little *above* the always-wheat baseline is
+expected, not suspicious: with four imbalanced classes, predictions uncorrelated
+with the truth still earn the rare classes a nonzero F1 by luck, and macro-F1
+averages that in. 21-32 is the plausible null band here; 22.4 is its floor, not
+its centre.
+
+One honest note about the automated verdict in the code. Its threshold is
+`permuted mean <= baseline + 2 sd`, which on this data is 22.4 + 7.6 = 30.0
+against a mean of 25.3 — it passes, but it would have printed FAIL had the
+draws clustered tightly near 30, for the reason in the paragraph above rather
+than for any leak. The threshold was written before the run and deliberately
+left alone afterwards; the distribution and the gap are what the test actually
+rests on.
+
+Produced by `outputs/perm500_10draw.{json,log}`:
+
+```bash
+HEAD_JOBS=2 ./run.sh python experiments/kazakhstan/final_metrics.py \
+    --input data/prepared/kz2025_pixels500.h5 --seeds 1 --skip-binary \
+    --heads logreg_scaled_C10 --permute 10 \
+    --out outputs/perm500_10draw.json
+```
+
+An internal check that the shuffler does what it claims: it moves 30–35 % of
+labels per draw, against `1 − Σp² = 32.6 %` predicted from the class
+proportions — most fields are wheat and most wheat stays wheat.
+
+### Open, and known to be open
+
+- **Barley carries a quarter of the metric on six fields.** At the best head its
+  precision is 100 % and recall 33 % — 2 of 6, with all four misses going to
+  wheat. Macro-F1 over the other three classes is 88.0 against 78.5 with barley
+  included. Both numbers should be reported, and six fields do not support a
+  class.
+- **`boot_ci` resamples fields, not clusters.** Every confidence interval in
+  this file and in `_attic/docs/` is therefore too narrow, by roughly 1.5–1.7×.
+- **Nested head selection has not been run on these heads.** `logreg_scaled_C10`
+  was chosen by looking at the same out-of-fold folds its figure is reported on.
+  The only nested run on record is the September zero-shot north/south split
+  (51.8 / 56.0), which does not apply. The selection bias is unquantified.
+- **`C=10` tops the CV table and is withdrawn anyway**, because across the 61 km
+  north–south gap it is the worst of the scaled heads and barley recall goes to
+  0 of 6. The gap figures are old-stack and have not been re-measured.
+- **Only marginal means and sds were saved until 2026-12-28.** Heads share folds
+  and seeds, so comparisons are paired and a paired test is sharper, but the
+  draws were thrown away. `run_cv` now records `field_mean_per_seed`; figures
+  above predate that, so "whitening changes nothing" rests on a marginal
+  comparison and is the weaker of the two claims here.

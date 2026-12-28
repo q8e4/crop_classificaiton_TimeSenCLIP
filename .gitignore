@@ -27,11 +27,15 @@ checkpoints/*
 # emb_allpx_s3.npy is 3.1 GB — 1,615,363 x 512 float32, ~9 min to regenerate
 # on the server, ~40 min on a laptop CPU.
 artifacts/*
-!artifacts/README.md
 
 # metrics, logs, predictions, embedding caches — 340 MB in this project
 outputs/*
-!outputs/README.md
+
+# ─── Demoted, not deleted ────────────────────────────────────────────────────
+# Files cut from the tracked tree but kept on disk, at their original relative
+# paths, so putting one back is a single mv. They are also still in history:
+# `git checkout pre-cleanup-2 -- <path>` restores any of them.
+_attic/
 
 # ─── Upstream clone ──────────────────────────────────────────────────────────
 # github.com/pallavijain-pj/TimeSenCLIP. Someone else's code and history; the

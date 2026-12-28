@@ -65,6 +65,11 @@ def encode(h5, cache):
         E = torch.cat(ch)
         E = (E / E.norm(dim=-1, keepdim=True)).numpy()
         if cache:
+            # outputs/ is gitignored and no longer held open by a tracked
+            # README, so a fresh clone has no such directory until something
+            # creates it.
+            os.makedirs(os.path.dirname(os.path.abspath(cache)) or ".",
+                        exist_ok=True)
             np.save(cache, E)
     return raw, pf, plon, plat, E
 

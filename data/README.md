@@ -37,9 +37,13 @@ shapefiles
 
 ```
 the same GeoJSON
-  -> Earth Engine: inference/prepare/gee_export_allpixels.js   (N_BATCHES tasks)
-     queued and polled by inference/prepare/gee_export_allpixels.py
-  -> inference/prepare/make_pixel_dataset_wide.py  -> kz2025_allpx_s3.h5
+  -> Earth Engine: _attic/inference/prepare/gee_export_allpixels.js  (N_BATCHES tasks)
+     queued and polled by _attic/inference/prepare/gee_export_allpixels.py
+  -> _attic/inference/prepare/make_pixel_dataset_wide.py  -> kz2025_allpx_s3.h5
+
+(The census is finished and its products are on disk, so these three scripts
+were demoted to _attic/ rather than kept in the tracked tree. They still work
+from there; `git checkout pre-cleanup-2 -- <path>` puts any of them back.)
 ```
 
 Labels for either come from `inference/prepare/parse_field_labels.py`, which

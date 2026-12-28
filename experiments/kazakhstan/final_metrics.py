@@ -43,6 +43,27 @@ CAND = [
 ]
 
 
+def stack():
+    """The library versions this run actually used.
+
+    Recorded in every result file because reading a number off disk months
+    later is otherwise guesswork. The December 2026 archive took a day to
+    explain: identical code and identical data, but scikit-learn 1.5.2 split
+    the folds differently from 1.9.1 and the reported macro-F1 was 7.5 points
+    lower for it. Nothing in the JSON said which version had written it.
+    """
+    import importlib.metadata as md
+    import sys
+    out = {"python": sys.version.split()[0]}
+    for pkg in ("torch", "numpy", "scipy", "scikit-learn", "pandas", "h5py",
+                "einops", "joblib"):
+        try:
+            out[pkg] = md.version(pkg)
+        except md.PackageNotFoundError:
+            out[pkg] = None
+    return out
+
+
 def load(path):
     with h5py.File(path, "r") as f:
         raw = f["images"][:]
@@ -223,6 +244,7 @@ def main():
     n = len(classes)
     seeds = list(range(args.seeds))
     print(f"input {args.input}")
+    print("stack: " + ", ".join(f"{k} {v}" for k, v in stack().items()))
     print(f"{len(y)} fields, {sum(len(r) for r in pix_rows)} pixels, "
           f"{len(np.unique(g))} clusters, {len(seeds)} seeds, "
           f"N_JOBS={T.N_JOBS}")
@@ -276,8 +298,8 @@ def main():
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w") as f:
         json.dump({"classes": classes, "input": args.input,
-                   "n_seeds": len(seeds), "results": out}, f, indent=2,
-                  default=float)
+                   "n_seeds": len(seeds), "stack": stack(),
+                   "results": out}, f, indent=2, default=float)
     print(f"\nwrote {args.out}")
 
 

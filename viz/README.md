@@ -48,7 +48,7 @@ mask is exactly what averaging 500 probability vectors removes.
 Everything shown is within-block: each field is predicted by a model that saw
 neither it nor any field within 2 km. Across the 61 km north–south gap the same
 models fall to about 58 macro-F1 and barley recall goes to 0 of 6
-(`docs/HONEST_ASSESSMENT.md` §4.2b).
+(`_attic/docs/HONEST_ASSESSMENT.md` §4.2b).
 
 There is no raster anywhere. The encoder reads one pixel, so Earth Engine only
 ever returned reflectance at sampled points — every dot is a real 10 m pixel at
